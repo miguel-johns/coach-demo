@@ -21,6 +21,7 @@
   var T=DB.tx=[
     row("2026-11-20","chris","Northline tee","","Miguel Johns","Front desk",25,0,0,1.88,0,"Card"),
     row("2026-11-19","chris","Energy drink","","Riley Chen","Front desk",3,0,0,0.23,0,"Cash"),
+    row("2026-11-18","billy","Small Group 10-pack","Tori Lane","Riley Chen","Front desk",200,0,0,0,0,"Card"),
     row("2026-11-18","leah","Nutrition Coaching","","","Renewal",39.99,0,0,0,0,"Card",{fail:true,status:"Failed"}),
     row("2026-11-18","devon","Protein bar","","Riley Chen","Front desk",3,0,0,0.23,0,"Cash"),
     row("2026-11-17","devon","Personal training, 60 min","Andre Lewis","","App",70,0,10,0,70,"Card"),
@@ -39,13 +40,30 @@
     row("2026-11-01","dana","Semi-Private 2x per week","Tori Lane","","Renewal",449,0,0,0,0,"Card"),
     row("2026-10-28","devon","Personal Training 8-pack","Andre Lewis","Riley Chen","Front desk",560,0,0,0,0,"Card"),
     row("2026-10-24","dana","Protein bar","","Riley Chen","Front desk",3,0,0,0,0,"Cash"),
+    row("2026-10-20","chris","Small Group Unlimited","Tori Lane","","Renewal",129,0,0,0,0,"Card"),
+    row("2026-10-12","leah","Small Group 10-pack","Tori Lane","Riley Chen","Front desk",200,0,0,0,0,"Card"),
     row("2026-10-09","chris","Open Gym Unlimited","","","Renewal",79,0,0,0,0,"Card"),
     row("2026-10-05","dana","Nutrition Coaching","","","Renewal",39.99,0,0,0,0,"Card"),
     row("2026-10-03","leah","Semi-Private 2x per week","Tori Lane","","Renewal",449,0,0,0,0,"Card"),
     row("2026-10-01","dana","Semi-Private Founding Month","Tori Lane","","Renewal",399,0,0,0,0,"Card")
   ];
   M.txRow=row;
-  var payouts=DB.payouts=[["2026-11-19",612.4],["2026-11-12",388.1],["2026-11-05",905.75],["2026-10-29",731.2],["2026-10-22",448.6],["2026-10-08",842.99]];
+  /* Card money: a fee comes off each card payment, and the rest reaches the bank 2 business days later.
+     Cash and checks never go through Milton, so they have no fee and no deposit. */
+  var FEE_PCT=0.029, FEE_FLAT=0.30, PAYOUT_DAYS=2, DOWN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  function dt(iso){var a=iso.split("-"); return new Date(Date.UTC(+a[0],+a[1]-1,+a[2]))}
+  function isoOf(d){return d.toISOString().slice(0,10)}
+  function plus(iso,n){var d=dt(iso); d.setUTCDate(d.getUTCDate()+n); return isoOf(d)}
+  function biz(iso,n){var d=dt(iso); while(n>0){d.setUTCDate(d.getUTCDate()+1); var w=d.getUTCDay(); if(w!==0&&w!==6) n--} return isoOf(d)}
+  function wd(iso){return DOWN[dt(iso).getUTCDay()]+", "+sd(iso)}
+  function isCard(t){return t.meth==="Card"&&!t.fail&&t.paid>0}
+  function feeOf(t){return isCard(t)?r2(t.paid*FEE_PCT+FEE_FLAT):0}
+  function landOf(t){return biz(t.iso,PAYOUT_DAYS)}
+  function deposits(){var by={}; T.filter(isCard).forEach(function(t){var d=landOf(t); if(!by[d]) by[d]={iso:d,amt:0,from:[]}; by[d].amt=r2(by[d].amt+t.paid-feeOf(t)); if(by[d].from.indexOf(t.iso)<0) by[d].from.push(t.iso)}); return Object.keys(by).sort().reverse().map(function(k){return by[k]})}
+  function payoutList(){return deposits().filter(function(d){return d.iso<=TODAY}).map(function(d){return [d.iso,d.amt]})}
+  /* Payouts are derived from card payments, so DB.payouts always matches the ledger Milton reads. */
+  Object.defineProperty(DB,"payouts",{configurable:true,get:payoutList});
+  var HIST=[["Jun",1240.5],["Jul",1310],["Aug",1422.75],["Sep",1388.2]];
   var BANK=DB.GYM.bank="Bank ending 2291";
   var noAccess=DB.noAccess=[{id:"na1",pid:"marcus",item:"Day Pass",amt:15}];
   var canceled=DB.canceledPlans=[];
@@ -65,7 +83,7 @@
     {id:"p4",name:"January kickoff",code:"NEWYEAR",type:"pct",value:"15",scope:"all",picked:{},renew:"first",startOn:"date",starts:"2027-01-01",endOn:"date",ends:"2027-01-31",total:"",per:"1",newOnly:true,status:"Draft",used:0}
   ];
   var RANGES={today:["Today",TODAY,TODAY],week:["Last 7 days","2026-11-14",TODAY],month:["This month","2026-11-01",TODAY],last:["Last month","2026-10-01","2026-10-31"]};
-  var st={range:"month",from:"2026-11-01",to:TODAY,rangeOpen:false,showF:false,f:{meth:"",tm:"",src:""},view:"tx",by:"tm",q:"",failed:false,open:null,refund:null,reason:null,promo:null,pq:"",pend:null,focusGoal:false,checked:"today at 3:43 PM"};
+  var st={range:"month",from:"2026-11-01",to:TODAY,rangeOpen:false,showF:false,f:{meth:"",tm:"",src:""},view:"tx",by:"tm",q:"",failed:false,op:"month",attn:false,open:null,refund:null,reason:null,promo:null,pq:"",pend:null,focusGoal:false,checked:"today at 3:43 PM"};
 
   /* example state that the rest of the prototype also sees */
   (function(){
@@ -102,25 +120,55 @@
 
   /* Overview */
   function monthRows(){return T.filter(function(t){return t.iso>="2026-11-01"&&t.iso<=TODAY})}
-  function overview(){
-    var need=needList(), h="";
-    if(need.length) h+='<section class="card" aria-label="Needs attention"><div class="ch"><h3>Needs attention</h3><span class="m">'+need.length+' open</span></div>'+need.map(function(n){return '<div class="row"><div class="what"><span class="chip '+n.chip+'" style="margin:0 0 6px">'+n.kind+'</span><div class="t">'+esc(n.text)+'</div><div class="m">'+esc(n.meta)+'</div></div><div class="acts">'+n.btns.map(function(b,i){return '<button class="btn sm'+(i===0?" hl":" quiet")+'" data-act="yneed" data-id="'+n.id+"|"+b[0]+'">'+b[1]+'</button>'}).join("")+'</div></div>'}).join("")+'</section>';
-    else h+='<section class="card"><div class="clearline"><span class="okdot"></span>Nothing needs attention. No failed payments, unfinished checkouts or orders waiting on access.</div></section>';
-    var m=monthRows(), paid=sum(m,"paid"), goal=G.goal, pct=goal?Math.min(100,Math.round(paid/goal*100)):0;
-    h+='<section class="card"><div class="ch"><h3>This month</h3><button class="link" data-act="ygoto" data-id="reports:tx">Open reports</button></div><div class="k">Money in, Nov 1 to Nov 20</div><div class="big" style="font-size:26px">'+usd(paid)+(goal?' <span class="m" style="font-family:var(--body);font-weight:500;font-size:15px">of a '+usd(goal)+' goal</span>':"")+'</div>'
-      +(goal?'<div class="gbar" role="img" aria-label="'+pct+' percent of the monthly goal"><i style="width:'+pct+'%"></i></div><div class="m">'+pct+'% of the goal with 10 days left. <button class="link" data-act="ygoto" data-id="setup:goal">Edit goal</button></div>':'<div class="m" style="margin-top:6px">No monthly goal yet. <button class="link" data-act="ygoto" data-id="setup:goal">Set a monthly goal</button></div>')
-      +'<div class="strip">'+[["Full price","price"],["Discounts","disc"],["Tips","tip"],["Credits used","cred"]].map(function(c){return '<div class="cell"><div class="k">'+c[0]+'</div><div class="v">'+usd(sum(m,c[1]))+'</div></div>'}).join("")+'</div></section>';
-    h+='<div class="two ytwo"><section class="card"><div class="ch"><h3>Latest payout</h3></div><div class="big" style="font-size:22px">'+usd(payouts[0][1])+'</div><div class="m">Sent '+sd(payouts[0][0])+" to "+BANK.toLowerCase()+'.</div><div style="margin-top:10px"><button class="link" data-act="ygoto" data-id="reports:pay">Payout history</button></div></section>'
-      +'<section class="card"><div class="ch"><h3>Payments status</h3><span class="chip ok">Payments live</span></div><div>Cards, cash and checks are on. Payouts to your bank are on.</div><div class="m" style="margin-top:4px">Last checked '+st.checked+'.</div><div style="margin-top:10px"><button class="link" data-act="ygoto" data-id="setup">Open setup</button></div></section></div>';
-    return h;
+  function upcoming(from,to){
+    var o=[]; M.people().forEach(function(p){p.plans.forEach(function(pl){ if(!pl.next||!pl.amt||pl.state==="Paused"||pl.next<from||pl.next>to) return; o.push({who:p.name,what:pl.name,amt:pl.amt,iso:pl.next,kind:pl.failed?"second try":(pl.state==="Trial"?"first charge after the trial":"renewal")}) })});
+    return o.sort(function(a,b){return a.iso<b.iso?-1:1});
   }
+  function attnHTML(need){
+    if(!need.length) return "";
+    var kinds={}; need.forEach(function(n){kinds[n.kind]=(kinds[n.kind]||0)+1});
+    var h='<section class="card pv-attn" aria-label="Needs attention"><button class="pv-attnb" data-act="yattn" aria-expanded="'+st.attn+'"><span class="chip warn">'+need.length+(need.length===1?" needs":" need")+' attention</span><span class="m">'+Object.keys(kinds).map(function(k){return kinds[k]+" "+k.toLowerCase()}).join(" · ")+'</span><span class="pv-chev" aria-hidden="true">'+(st.attn?"&#9652;":"&#9662;")+'</span></button>';
+    if(st.attn) h+=need.map(function(n){return '<div class="row"><div class="what"><span class="chip '+n.chip+'" style="margin:0 0 6px">'+n.kind+'</span><div class="t">'+esc(n.text)+'</div><div class="m">'+esc(n.meta)+'</div></div><div class="acts">'+n.btns.map(function(b,i){return '<button class="btn sm'+(i===0?" hl":" quiet")+'" data-act="yneed" data-id="'+n.id+"|"+b[0]+'">'+b[1]+'</button>'}).join("")+'</div></div>'}).join("");
+    return h+'</section>';
+  }
+  /* Overview: six tiles, one for each question owners ask about their money. */
+  function calc(){
+    var R=RANGES[st.op], rows=T.filter(function(t){return t.iso>=R[1]&&t.iso<=R[2]&&!t.fail&&t.paid>0}), total=r2(sum(rows,"paid")), card=rows.filter(isCard), fees=r2(card.reduce(function(a,t){return a+feeOf(t)},0));
+    var net=function(a){return r2(a.reduce(function(x,t){return x+t.paid-feeOf(t)},0))}, way=card.filter(function(t){return landOf(t)>TODAY}), D=deposits();
+    var win=function(from,to){var ch=upcoming(from,to), dp=D.filter(function(d){return d.iso>=from&&d.iso<=to}); return {ch:ch,ca:r2(ch.reduce(function(a,c){return a+c.amt},0)),dp:dp,da:r2(dp.reduce(function(a,d){return a+d.amt},0))}};
+    var mon=function(a,b){return r2(sum(T.filter(function(t){return t.iso>=a&&t.iso<=b}),"paid"))};
+    return {R:R,rows:rows,total:total,cardAmt:r2(sum(card,"paid")),fees:fees,dep:net(card.filter(function(t){return landOf(t)<=TODAY})),onway:net(way),lastLand:way.map(landOf).sort().pop(),cash:r2(total-sum(card,"paid")),
+      today:win(TODAY,TODAY),week:win(plus(TODAY,1),plus(TODAY,7)),hist:HIST.concat([["Oct",mon("2026-10-01","2026-10-31")],["Nov",mon("2026-11-01",TODAY),true]])};
+  }
+  function periodBar(R){return '<div class="pv-top"><div class="seg" role="group" aria-label="Period">'+["today","week","month","last"].map(function(k){return '<button data-act="yop" data-id="'+k+'" aria-pressed="'+(st.op===k)+'">'+RANGES[k][0]+'</button>'}).join("")+'</div><span class="m">'+(R[1]===R[2]?ld(R[2]):sd(R[1])+" to "+ld(R[2]))+'</span></div>'}
+  function chartHTML(hist,h0){var mx=Math.max.apply(null,hist.map(function(x){return x[1]})); return '<div class="pv-chart" role="img" aria-label="'+hist.map(function(x){return x[0]+" "+usd(x[1])}).join(", ")+'">'+hist.map(function(x){return '<div class="pv-barcol"><span class="pv-val">'+usd(Math.round(x[1])).replace(".00","")+'</span><i class="'+(x[2]?"now":"")+'" style="height:'+Math.max(4,Math.round(x[1]/mx*(h0||120)))+'px"></i><span class="pv-mon">'+x[0]+(x[2]?'<br><span class="m">so far</span>':"")+'</span></div>'}).join("")+'</div>'}
+  function statusLine(){return '<p class="sub" style="margin-top:14px"><span class="chip ok">Payments live</span> Cards, cash and checks are on. Payouts to '+BANK.toLowerCase()+' are on. Last checked '+st.checked+'. <button class="link" data-act="ygoto" data-id="setup">Open setup</button></p>'}
+  function viewB(){
+    var c=calc(), h=periodBar(c.R), pctFee=c.cardAmt?Math.round(c.fees/c.cardAmt*1000)/10:0, goal=st.op==="month"?G.goal:0, pct=goal?Math.min(100,Math.round(c.total/goal*100)):0;
+    var tile=function(k,v,vis,sub,cls){return '<div class="pg-tile'+(cls?" "+cls:"")+'"><div class="k">'+k+'</div><div class="pg-v">'+v+'</div>'+vis+'<div class="m">'+sub+'</div></div>'};
+    var meter=function(part,whole,cls){var w=whole?Math.max(part?3:0,Math.round(part/whole*100)):0; return '<div class="pg-meter" aria-hidden="true"><i class="'+cls+'" style="width:'+w+'%"></i></div>'};
+    var names=function(w){return w.ch.length?w.ch.slice(0,2).map(function(x){return esc(M.first(x.who))}).join(", ")+(w.ch.length>2?" and "+(w.ch.length-2)+" more":""):"Nothing scheduled"};
+    var hit=function(w){return '<div class="pg-pair"><div><span class="pv-ic in" aria-hidden="true">&#8595;</span><div><div class="pg-n">'+usd(w.ca)+'</div><div class="m">charges to run</div></div></div><div><span class="pv-ic bank" aria-hidden="true">&#8594;</span><div><div class="pg-n">'+usd(w.da)+'</div><div class="m">into your bank</div></div></div></div>'};
+    h+='<div class="pg-grid">'
+      +tile("Total payments",usd(c.total),goal?meter(c.total,goal,"dep"):"",(c.rows.length?M.plural(c.rows.length,"payment"):"No payments")+(goal?" · "+pct+"% of your "+usd(goal).replace(".00","")+" goal":""),"wide")
+      +tile("Fees",(c.fees?"-":"")+usd(c.fees),meter(c.fees,c.total,"fee"),c.cardAmt?pctFee+"% of card payments":"No card payments")
+      +tile("Deposited",usd(c.dep),meter(c.dep,c.total,"dep"),c.onway?usd(c.onway)+" more lands by "+wd(c.lastLand):"In "+BANK.toLowerCase())
+      +'<div class="pg-tile"><div class="k">Hits today</div>'+hit(c.today)+'<div class="m">'+wd(TODAY)+" · "+names(c.today)+'</div></div>'
+      +'<div class="pg-tile"><div class="k">Hits in the next 7 days</div>'+hit(c.week)+'<div class="m">'+sd(plus(TODAY,1))+" to "+sd(plus(TODAY,7))+" · "+names(c.week)+'</div></div>'
+      +'<div class="pg-tile"><div class="k">Time to your bank</div><div class="pg-v">'+PAYOUT_DAYS+' business days</div><div class="pg-dots" aria-hidden="true"><span></span><i></i><span class="mid"></span><i></i><span class="end"></span></div><div class="m">Paid today, lands '+wd(biz(TODAY,PAYOUT_DAYS))+'. <button class="link" data-act="ygoto" data-id="reports:pay">Payout history</button></div></div>'
+      +'</div>';
+    h+=attnHTML(needList());
+    h+='<section class="card"><div class="ch"><h3>What came in</h3><button class="link" data-act="ygoto" data-id="reports:tx">Open reports</button></div>'+chartHTML(c.hist,96)+'</section>';
+    return h+statusLine();
+  }
+  function overview(){return viewB()}
 
   /* Reports */
   function rangeLabel(){return (st.range==="custom"?"Custom":RANGES[st.range][0])+": "+(st.from===st.to?ld(st.to):sd(st.from)+" to "+ld(st.to))}
   function nF(){return (st.f.meth?1:0)+(st.f.tm?1:0)+(st.f.src?1:0)}
   function RT(){return T.filter(function(t){return t.iso>=st.from&&t.iso<=st.to&&(!st.f.meth||t.meth===st.f.meth)&&(!st.f.tm||(t.tm||"No team member")===st.f.tm)&&(!st.f.src||t.src===st.f.src)})}
   function uniq(k){var o=[]; T.forEach(function(t){var v=t[k]||"No team member"; if(o.indexOf(v)<0) o.push(v)}); return o.sort()}
-  function PO(){return payouts.filter(function(p){return p[0]>=st.from&&p[0]<=st.to})}
+  function PO(){return payoutList().filter(function(p){return p[0]>=st.from&&p[0]<=st.to})}
   function sales(a){return a.filter(function(t){return !t.ref&&!t.fail}).length}
   function groups(k){var m={},o=[]; RT().forEach(function(t){ if(t.fail) return; var key=(k==="tm"?(st.by==="tm"?t.tm:t.sold):t.item.replace(/^Refund: /,""))||"No team member"; if(!m[key]){m[key]=[]; o.push(key)} m[key].push(t)}); return {m:m,o:o.sort(function(a,b){return a==="No team member"?1:(b==="No team member"?-1:(a<b?-1:1))})}}
   function none(){return '<div class="none">No payments in this date range'+(nF()?" with these filters":"")+'.</div>'}
@@ -274,7 +322,7 @@
     top:function(){return ["pos","Take payment"]},
     render:function(r){
       sync(); var tab=r.tab||"overview"; if(tab!=="setup") st.promo=null;
-      return '<p class="sub">What needs attention, what came in, and how payments are set up. Prices and what you sell are in <button class="link" data-act="go" data-id="services">Services and packages</button>.</p>'+(tab==="overview"?overview():(tab==="reports"?reports():(tab==="subs"?subsTab():setup())));
+      return ''+(tab==="overview"?overview():(tab==="reports"?reports():(tab==="subs"?subsTab():setup())));
     },
     after:function(){ if(st.focusGoal){st.focusGoal=false; var g=$("ygoalcard"); if(g){g.scrollIntoView({block:"center"}); $("yGoal").focus()}} },
     brief:function(r){
@@ -295,7 +343,9 @@
   var A=M.acts;
   function re(msg){M.render(); if(msg) M.toast(msg)}
   function findSub(key){var a=key.split(":"), p=M.person(a[0]); return {p:p,pl:p.plans.filter(function(x){return x.id===a[1]})[0]}}
-  A.ygoto=function(id){var a=id.split(":"); if(a[1]==="goal") st.focusGoal=true; else if(a[1]) st.view=a[1]; st.promo=null; M.go({page:"payments",tab:a[0]})};
+  A.yop=function(id){st.op=id; M.render()};
+  A.yattn=function(){st.attn=!st.attn; M.render()};
+  A.ygoto=function(id){var a=id.split(":"); if(a[0]==="overview") st.attn=true; if(a[1]==="goal") st.focusGoal=true; else if(a[1]) st.view=a[1]; st.promo=null; M.go({page:"payments",tab:a[0]})};
   A.yneed=function(id){
     var a=id.split("|"), k=a[0].split(":"), p;
     if(k[0]==="f"){ if(a[1]==="msg") return A.inboxp(k[1]); return M.pos.open({cust:k[1],item:"nut"}) }
