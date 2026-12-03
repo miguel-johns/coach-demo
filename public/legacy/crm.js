@@ -56,9 +56,9 @@
   function contactsHTML(){
     var all=list(), nd=pairs().length;
     if(st.filter==="dup" && !nd) st.filter="All";
-    var h='<p class="sub">Contacts. Everyone you know, including people who are not clients yet.</p><section class="card flush">';
+    var h='<section class="card flush">';
     h+='<div class="tool"><div class="count">All contacts <span class="chip">'+all.length+'</span></div><div class="tr"><input class="search" id="q" type="search" placeholder="Search contacts" aria-label="Search contacts">'
-      +'<span class="split"><button class="btn pri" data-act="panel" data-id="addc">+ Add contact</button><button class="btn pri" data-act="cmenu" aria-label="More ways to add contacts" aria-expanded="'+st.menu+'">&#9662;</button>'
+      +'<span class="split"><button class="btn pri" data-act="panel" data-id="addc">Add contact</button><button class="btn pri" data-act="cmenu" aria-label="More ways to add contacts" aria-expanded="'+st.menu+'">&#9662;</button>'
       +(st.menu?'<span class="menu"><button data-act="panel" data-id="addc"><b>Add one person</b><span class="m">Name, phone and email</span></button><button data-act="panel" data-id="import"><b>Import a list</b><span class="m">Bring in a CSV from your old system</span></button></span>':"")
       +'</span></div></div>';
     var counts={All:all.length,Lead:0,Customer:0,"Past customer":0};
@@ -80,7 +80,7 @@
     var srcs=["All sources"].concat(list().map(function(p){return p.source}).filter(function(v,i,a){return a.indexOf(v)===i}));
     var mh=ps.filter(function(p){return p.milton||p.miltonBooked}).length, np=ps.filter(function(p){return stageOf(p)==="New"}).length;
     var lanes=LANES.slice(0,5).concat(DB.stages.map(function(s){return [s,"Your own stage. Moved by hand."]})).concat(LANES.slice(5));
-    var h='<p class="sub">How far each new person has got, from first contact to joining.</p><div class="acts" style="margin-bottom:10px"><select class="csel" id="psrc" aria-label="Source">'+srcs.map(function(s){return '<option'+(s===st.psrc?" selected":"")+'>'+esc(s)+'</option>'}).join("")+'</select><span class="chip glow">Milton is handling '+mh+'</span><span class="chip warn">Needs a person '+np+'</span><span class="m">Move a card between the first steps or to Not now with its Move to menu. The rest move on their own.</span></div><div class="board">';
+    var h='<div class="acts" style="margin-bottom:10px"><select class="csel" id="psrc" aria-label="Source">'+srcs.map(function(s){return '<option'+(s===st.psrc?" selected":"")+'>'+esc(s)+'</option>'}).join("")+'</select><span class="chip glow">Milton is handling '+mh+'</span><span class="chip warn">Needs a person '+np+'</span><span class="m">Move a card between the first steps or to Not now with its Move to menu. The rest move on their own.</span></div><div class="board">';
     lanes.forEach(function(L){
       var inl=ps.filter(function(p){return (p.custom||stageOf(p))===L[0]});
       h+='<div class="lane"><h3>'+L[0]+' <span class="chip">'+inl.length+'</span></h3><div class="m">'+L[1]+'</div>'+(inl.length?inl.map(function(p){
@@ -96,7 +96,7 @@
   var FICON={Form:"Form","Website connection":"Web","Offer link":"Link","Meta lead ads":"Ads",Studio:"Stu"};
   function funnelsHTML(){
     if(st.fid) return M.fnb.html(DB.funnels.filter(function(f){return f.id===st.fid})[0],st.range);
-    var h='<p class="sub">Every way a lead or buyer gets in. Each one lands in your contacts with where they came from.</p><section class="card flush"><div class="tool"><div class="count">All funnels <span class="chip">'+DB.funnels.length+'</span></div></div><div class="tw"><table class="pin"><thead><tr><th>Funnel</th><th>Type</th><th>Status</th><th>What happens next</th><th>Last lead</th><th>Leads, 30 days</th><th>Booked</th><th>Came in</th><th>Joined</th><th>Live</th></tr></thead><tbody>';
+    var h='<section class="card flush"><div class="tool"><div class="count">All funnels <span class="chip">'+DB.funnels.length+'</span></div></div><div class="tw"><table class="pin"><thead><tr><th>Funnel</th><th>Type</th><th>Status</th><th>What happens next</th><th>Last lead</th><th>Leads, 30 days</th><th>Booked</th><th>Came in</th><th>Joined</th><th>Live</th></tr></thead><tbody>';
     DB.funnels.forEach(function(f){
       h+='<tr class="go" data-act="funnel" data-id="'+f.id+'"><td><div class="nmc"><span class="av" style="border-radius:10px;font-size:11px">'+FICON[f.type]+'</span><b>'+esc(f.name)+'</b></div></td><td>'+f.type+'</td><td>'+(f.live?'<span class="chip ok">Live</span>':'<span class="chip">Off</span>')+'</td><td class="m">'+esc(f.next)+'</td><td class="m">'+f.last+'</td><td class="num">'+f.leads+'</td><td class="num">'+f.booked+'</td><td class="num">'+f.showed+'</td><td class="num">'+f.joined+'</td><td><button class="sw" role="switch" aria-checked="'+f.live+'" aria-label="'+esc(f.name)+' is live" data-act="ftoggle" data-id="'+f.id+'"></button></td></tr>';
     });
@@ -107,7 +107,7 @@
     if(f.type==="Form"){
       h+='<section class="card"><div class="ch"><h3>Questions</h3><button class="btn sm" data-act="later" data-id="The form preview">Preview</button></div><div class="row"><div class="what"><div class="t">Name, mobile and email</div></div><span class="chip">Always asked</span></div>'
         +f.questions.map(function(q,i){return '<div class="row"><div class="what"><div class="t" style="font-weight:500">'+esc(q[0])+'</div><div class="m">'+q[1]+'</div></div><div class="acts"><span class="m">Required</span><button class="sw" role="switch" aria-checked="'+q[2]+'" aria-label="Required" data-act="qreq" data-id="'+i+'"></button></div></div>'}).join("")
-        +'<div class="row"><button class="btn sm" data-act="qadd">+ Add a question</button></div><div class="consent" style="margin-top:8px"><span>"I agree to receive text messages about my enquiry and membership. Message and data rates may apply. Reply STOP to opt out at any time." Always shown.</span></div></section>'
+        +'<div class="row"><button class="btn sm" data-act="qadd">Add a question</button></div><div class="consent" style="margin-top:8px"><span>"I agree to receive text messages about my enquiry and membership. Message and data rates may apply. Reply STOP to opt out at any time." Always shown.</span></div></section>'
         +'<section class="card"><div class="ch"><h3>Title and ending</h3></div><div class="stack" style="gap:10px"><div class="field"><label for="fTitle">Title, shown at the top of the form</label><input id="fTitle" type="text" value="'+esc(f.title)+'"></div><div class="field"><label for="fThanks">When they finish, show this message</label><input id="fThanks" type="text" value="'+esc(f.thanks)+'"></div><div class="acts"><button class="btn pri" data-act="fsave">Save form</button></div></div></section>'
         +'<section class="card"><div class="ch"><h3>Share it</h3></div><div class="row"><div class="what"><div class="t" style="font-weight:500">Link</div><div class="m">'+DB.GYM.site+'/intro</div></div><div class="acts"><button class="btn sm" data-act="copy" data-id="https://'+DB.GYM.site+'/intro">Copy link</button><button class="btn sm" data-act="later" data-id="The QR code download">QR code</button><button class="btn sm" data-act="later" data-id="The website snippet">Website snippet</button></div></div></section>';
     } else if(f.type==="Offer link"){
@@ -127,7 +127,7 @@
   var WCHIP={Live:"ok",Draft:"",Paused:"warn",Archived:""};
   function workflowsHTML(){
     if(st.wid) return workflowHTML(DB.workflows.filter(function(w){return w.id===st.wid})[0]);
-    var h='<p class="sub">Automate thoughtful coaching, without losing control.</p><div class="seg" style="margin-bottom:12px">'+[["mine","My workflows"],["tpl","Templates "+DB.templates.length],["appr","Needs approval 0"]].map(function(t){return '<button data-act="wtab" data-id="'+t[0]+'" aria-pressed="'+(st.wtab===t[0])+'">'+t[1]+'</button>'}).join("")+'</div>';
+    var h='<div class="seg" style="margin-bottom:12px">'+[["mine","My workflows"],["tpl","Templates "+DB.templates.length],["appr","Needs approval 0"]].map(function(t){return '<button data-act="wtab" data-id="'+t[0]+'" aria-pressed="'+(st.wtab===t[0])+'">'+t[1]+'</button>'}).join("")+'</div>';
     if(st.wtab==="tpl") return h+'<p class="m">Start with a template, then make it yours. Nothing is saved or switched on until you choose.</p><div class="tgrid">'+DB.templates.map(function(t,i){return '<button class="hcard" style="min-height:0" data-act="panel" data-id="wftpl:'+i+'"><span class="nm" style="font-size:15px">'+t[0]+'</span><span class="ds">'+t[1]+'</span><span class="m">'+t[2]+'</span></button>'}).join("")+'</div>';
     if(st.wtab==="appr") return h+'<div class="card"><div class="empty"><span>Nothing is waiting for your approval. Messages Milton drafts inside a workflow show here before they send.</span></div></div>';
     var q=(st.wq||"").toLowerCase(), rows=DB.workflows.filter(function(w){return (st.wstat==="All statuses"||w.status===st.wstat)&&(!q||(w.name+" "+(w.desc||"")).toLowerCase().indexOf(q)>=0)});
@@ -148,16 +148,16 @@
     if(st.wview==="appr") return h+'<div class="card"><div class="empty"><span>Nothing is waiting for your approval.</span></div></div>';
     h+='<div class="rules3"><div><div class="k">Starts</div><div class="t">'+esc(w.starts)+'</div></div><div><div class="k">Runs for</div><div class="t">'+esc(w.people)+'</div></div><div><div class="k">Ends</div><div class="t">'+esc(w.ends)+'</div></div></div><div class="canvas" style="margin-top:12px"><span class="pillnode">Starts: '+esc(w.starts)+'</span>';
     
-    return h+'<span class="wire"></span>'+(live?"":'<button class="btn sm" data-act="later" data-id="Adding a step">+ Add a step</button><span class="wire"></span>')+'<span class="pillnode end">End of workflow</span></div>';
+    return h+'<span class="wire"></span>'+(live?"":'<button class="btn sm" data-act="later" data-id="Adding a step">Add a step</button><span class="wire"></span>')+'<span class="pillnode end">End of workflow</span></div>';
   }
 
   /* Settings (CRM section) */
   var set={rec:true};
   function settingsHTML(){
-    return '<p class="sub">How your gym reaches people. The rest of your settings are on the Settings page in your menu.</p><div class="stack" style="max-width:820px">'
+    return '<div class="stack" style="max-width:820px">'
       +'<section class="card"><div class="ch"><h3>Email</h3><span class="chip ok">Connected</span></div><dl><div><dt>Mailbox</dt><dd>hello@'+DB.GYM.site+'</dd></div><div><dt>Used for</dt><dd>Email in conversations and workflow emails</dd></div></dl></section>'
       +'<section class="card"><div class="ch"><h3>Phone and text messaging</h3><span class="chip ok">Verified</span></div><dl><div><dt>Gym number</dt><dd>'+DB.GYM.num+'. Every text and call goes out from this number.</dd></div><div><dt>Business phone</dt><dd>'+DB.GYM.phone+'. Incoming calls ring here and in the browser for Managers and Admins.</dd></div></dl><div class="row" style="margin-top:8px;border-top:1px solid var(--line)"><div class="what"><div class="t">Record calls</div><div class="m">A short notice plays to both sides at the start of each call. Voicemail is always transcribed.</div></div><button class="sw" role="switch" aria-checked="'+set.rec+'" aria-label="Record calls" data-act="setrec"></button></div></section>'
-      +'<section class="card"><div class="ch"><h3>Custom stages</h3><button class="btn sm" data-act="stageadd">+ Add a stage</button></div><p class="m" style="margin:0 0 6px">Your own Pipeline stages, moved by hand. Status (Lead, Customer, Past customer) is separate and worked out by Milton.</p>'
+      +'<section class="card"><div class="ch"><h3>Custom stages</h3><button class="btn sm" data-act="stageadd">Add a stage</button></div><p class="m" style="margin:0 0 6px">Your own Pipeline stages, moved by hand. Status (Lead, Customer, Past customer) is separate and worked out by Milton.</p>'
       +(DB.stages.length?DB.stages.map(function(s,i){return '<div class="row"><div class="what"><div class="t" style="font-weight:500">'+esc(s)+'</div></div><div class="acts"><button class="btn sm rm" data-act="stagerm" data-id="'+i+'">Remove</button></div></div>'}).join(""):'<div class="empty"><span>No custom stages. The Pipeline uses the built-in steps.</span></div>')+'</section></div>';
   }
   function docsSoon(){return '<div class="card bigempty"><h3 class="h3">Documents is next in this prototype</h3><p>This tab is not built yet. It will be built from the Milton Documents design and spec: many documents per gym, who signs each one, one signing link per person, and signing on this device.</p></div>'}
@@ -166,7 +166,7 @@
   M.pages.crm={
     title:"CRM",
     tabs:function(){return [["contacts","Contacts"],["pipeline","Pipeline"],["funnels","Funnels"],["workflows","Workflows"],["documents","Documents"],["settings","Settings"]]},
-    top:function(r){var t=r.tab||"contacts"; if(t==="documents") return M.docs.top(); return t==="funnels"&&!st.fid?["fnew","+ New funnel"]:(t==="workflows"&&!st.wid?["wfnew","+ New workflow",""]:null)},
+    top:function(r){var t=r.tab||"contacts"; if(t==="documents") return M.docs.top(); return t==="funnels"&&!st.fid?["fnew","New funnel"]:(t==="workflows"&&!st.wid?["wfnew","New workflow",""]:null)},
     render:function(r){
       var t=r.tab||"contacts";
       if(t==="contacts") return r.id&&M.person(r.id)?M.recordHTML(M.person(r.id)):contactsHTML();

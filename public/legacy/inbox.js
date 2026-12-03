@@ -161,12 +161,12 @@
   }
   M.pages.inbox={
     title:"Inbox",
-    top:function(){return ["inew","+ New message"]},
+    top:function(){return ["inew","New message"]},
     render:function(){
       var all=order(), nN=all.filter(needs).length, nM=all.filter(miltonOn).length;
       if(!st.pid||!M.person(st.pid)){var f=all.filter(needs)[0]||all[0]; st.pid=f.id}
       var p=M.person(st.pid), tabs=[["needs","Needs reply",nN,true],["milton","Milton",nM],["all","All",all.length],["sent","Sent"]];
-      return '<p class="sub isub">Everyone your gym is talking to, and everything that was sent to them.</p><div class="ishell'+(st.tab==="sent"?" sent":"")+(st.open?" iopen":"")+(st.details&&st.tab!=="sent"?" idet":"")+'"><div class="ilist"><div class="iltop"><div class="itabs">'+tabs.map(function(t){return '<button data-act="itab" data-id="'+t[0]+'" aria-pressed="'+(st.tab===t[0])+'">'+t[1]+(t[2]!==undefined?'<span class="n'+(t[3]&&t[2]?" hot":"")+'">'+t[2]+'</span>':"")+'</button>'}).join("")+'</div>'+(st.tab==="sent"?'<div class="m">Broadcasts, workflows and the setter. Each send is also logged in every recipient\'s conversation.</div>':'<div class="acts" style="flex-wrap:nowrap"><input class="search" id="q" type="search" placeholder="Search people" aria-label="Search people"><button class="btn sm" data-act="panel" data-id="dial">New call</button></div>')+'</div><div class="irows" id="irows">'+listHTML()+'</div></div>'+(st.tab==="sent"?sendHTML(sends.filter(function(s){return s.id===st.sid})[0]):threadHTML(p)+ctxHTML(p))+'</div>';
+      return '<div class="ishell'+(st.tab==="sent"?" sent":"")+(st.open?" iopen":"")+(st.details&&st.tab!=="sent"?" idet":"")+'"><div class="ilist"><div class="iltop"><div class="itabs">'+tabs.map(function(t){return '<button data-act="itab" data-id="'+t[0]+'" aria-pressed="'+(st.tab===t[0])+'">'+t[1]+(t[2]!==undefined?'<span class="n'+(t[3]&&t[2]?" hot":"")+'">'+t[2]+'</span>':"")+'</button>'}).join("")+'</div>'+(st.tab==="sent"?'<div class="m">Broadcasts, workflows and the setter. Each send is also logged in every recipient\'s conversation.</div>':'<div class="acts" style="flex-wrap:nowrap"><input class="search" id="q" type="search" placeholder="Search people" aria-label="Search people"><button class="btn sm" data-act="panel" data-id="dial">New call</button></div>')+'</div><div class="irows" id="irows">'+listHTML()+'</div></div>'+(st.tab==="sent"?sendHTML(sends.filter(function(s){return s.id===st.sid})[0]):threadHTML(p)+ctxHTML(p))+'</div>';
     },
     after:function(){var sc=$("scroll"); if(sc) sc.scrollTop=sc.scrollHeight},
     brief:function(){

@@ -168,7 +168,7 @@
   function otherHTML(tab){
     var K=KIND[tab], list=K.get();
     if(st.item&&st.item.tab===tab) return itemEditor(tab);
-    var h='<p class="sub">'+K.line+'</p><section class="card"><div class="ch"><h3>'+K.title+'</h3><button class="btn sm" data-act="vitem" data-id="'+tab+':">New '+K.one+'</button></div>';
+    var h='<section class="card"><div class="ch"><h3>'+K.title+'</h3><button class="btn sm" data-act="vitem" data-id="'+tab+':">New '+K.one+'</button></div>';
     if(!list.length) h+='<div class="empty"><span>None yet.</span></div>';
     list.forEach(function(i){
       var m=tab==="passes"?"Works for "+(i.works||[]).join(", ").toLowerCase()+". Good for "+M.plural(i.good||30,"day")+".":(tab==="products"?(i.stock!=null?i.stock+" in stock"+(i.stock<=(i.low||0)?", running low":"")+".":"Stock is not tracked.")+(i.online?" Sold in the app.":" Front desk only."):(tab==="subs"?"Billed "+(i.billed||"Monthly").toLowerCase()+". "+M.plural(subsCount(i),"subscriber")+"."+(i.one?" One per person.":""):bundleLine(i)+". Separately "+fm(bundleSum(i))+"."));
@@ -217,7 +217,7 @@
   function lkWhat(l){var x=lkTarget(l); return l.t==="shop"?"Everything you sell online":lkKind(x||{},l.t==="bundle")+(x&&x.price!=null?" · "+(x.free||!+x.price?"Free":fm(+x.price)):"")}
   function lkGone(l){var x=lkTarget(l); return l.t!=="shop"&&(!x||x.status!=="Live"||!x.online)}
   function linksHTML(){
-    return '<p class="sub">Links your clients use to buy without your team. Put them in a text, your bio or your website. Any package, pass, product, subscription or bundle can have its own link.</p><section class="card"><div class="ch"><h3>Online links</h3><span class="m">'+M.plural(links.length,"link")+'</span></div>'+links.map(function(l){
+    return '<section class="card"><div class="ch"><h3>Online links</h3><span class="m">'+M.plural(links.length,"link")+'</span></div>'+links.map(function(l){
       return '<div class="row"><div class="what"><button class="link t" data-act="panel" data-id="vlk:'+l.id+'">'+esc(l.name)+'</button><div class="m">'+esc(lkWhat(l))+'. <span class="code" style="font-weight:500">'+esc(l.url)+'</span></div></div>'+(lkGone(l)?'<span class="chip warn">Not sold online</span>':"")+'<div class="acts"><button class="btn sm" data-act="vlcopy" data-id="'+l.url+'">Copy link</button><span class="m" style="min-width:44px;text-align:right">'+(l.on?"Live":"Paused")+'</span><button class="sw" role="switch" aria-checked="'+l.on+'" aria-label="'+esc(l.name)+' link is live" data-act="vlpause" data-id="'+l.id+'"></button></div></div>'}).join("")+'</section>';
   }
   M.panels.vlk=function(pn){var id=pn&&pn.arg;
@@ -240,7 +240,7 @@
       if(tab!=="services") return otherHTML(tab);
       if(st.neu) return newHTML();
       var s=r.id&&svc(r.id);
-      return s?serviceHTML(s):'<p class="sub">A service is what you deliver and schedule. A package is what you sell for it: a drop-in, a pack or a membership.</p>'+listHTML();
+      return s?serviceHTML(s):listHTML();
     },
     brief:function(r){
       var live=SV.filter(function(s){return s.status==="Live"}), s=r.id&&svc(r.id), low=ITEMS.filter(function(i){return i.kind==="product"&&i.stock!=null&&i.stock<=(i.low||0)});

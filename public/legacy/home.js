@@ -51,7 +51,7 @@
     render:function(){
       var c=counts(), badge={clients:c.clients+" clients",inbox:c.reply?c.reply+" need a reply":"",schedule:c.today+" today",crm:c.leads+" leads",studio:M.studio&&M.studio.ready()?M.studio.ready()+" ready":""};
       var L=sorted().filter(function(k){return shows(M.you(),k.id)});
-      return '<p class="sub">'+DB.GYM.name+'. Everything you run, one click away.</p>'+(L.length?"":'<div class="card"><div class="empty"><span><b>No cards yet</b><br>An Admin at '+DB.GYM.name+' chooses which cards you see.</span></div></div>')+'<div class="cards">'+L.map(function(k){
+      return (L.length?"":'<div class="card"><div class="empty"><span><b>No cards yet</b><br>An Admin at '+DB.GYM.name+' chooses which cards you see.</span></div></div>')+'<div class="cards">'+L.map(function(k){
         return '<button class="hcard hc-'+({clients:"people",crm:"people",team:"people",workouts:"train",library:"train",payments:"money",services:"money",customize:"milton"}[k.id]||"day")+'" data-act="go" data-id="'+k.id+'"><span class="tile">'+k.ic+'</span><span class="nm">'+k.nm+(badge[k.id]?'<span class="chip mist">'+badge[k.id]+'</span>':'')+'</span><span class="ds">'+k.ds+'</span></button>';
       }).join("")+'</div>';
     },
