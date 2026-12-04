@@ -129,7 +129,7 @@
 
   /* ---------- Studio page ---------- */
   function listHTML(){
-    var R=ready(), h='<p class="sub">Reports, stories and guides for your clients. Milton builds them from each client\'s own data, and nothing goes out until you approve it.</p>';
+    var R=ready(), h='';
     h+='<section class="st-sec"><div class="st-h"><h3>Ready for review</h3>'+(R.length?'<span class="chip solid">'+R.length+'</span>':"")+'<span class="m">Milton made these on his own. Nothing goes out until you approve.</span></div>'
       +(R.length?'<div class="st-ready">'+R.map(function(a){var m=MB[a.pid]; return '<article class="card st-rc">'+thumb(a)+'<div class="st-rcb"><div class="t">'+esc(a.title)+'</div><div class="rbar">'+chipK(a)+(a.status==="Approved"?'<span class="chip mist">Approved</span>':"")+'</div><p class="m">Milton made this because '+esc(a.origin.why.charAt(0).toLowerCase()==="d"?a.origin.why:a.origin.why)+'.</p><div class="st-hl">'+K.rt(a.origin.hl,m)+'</div><div class="acts"><button class="btn sm pri" data-act="stopen" data-id="'+a.id+'">Review</button></div></div></article>'}).join("")+'</div>'
         :'<div class="card"><div class="empty"><span><b>You are caught up</b><br>Milton puts new stories here when a client hits a milestone or finishes a block.</span></div></div>')+'</section>';

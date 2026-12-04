@@ -263,7 +263,7 @@
   /* Invoices and Coach sessions are coming later. They stay in the code for the spec; M.acts.rxmoney() shows them. */
   M.acts.rxmoney=function(){X.money=!X.money; M.render()};
   (function(){var P=M.pages.payments, t=P.tabs, r=P.render; P.tabs=function(){var a=t.call(P), n=refundsDue(); if(X.money) a.splice(a.length-1,0,["invoices","Invoices",n||""],["coach","Coach sessions"]); return a};
-    P.render=function(route){var tab=X.money&&route&&route.tab; return tab==="invoices"?'<p class="sub">A numbered invoice for every purchase, and refunds that are owed.</p>'+invoicesHTML():tab==="coach"?'<p class="sub">Completed sessions for each coach, ready to export for payroll.</p>'+coachHTML():r.call(P,route)}})();
+    P.render=function(route){var tab=X.money&&route&&route.tab; return tab==="invoices"?invoicesHTML():tab==="coach"?coachHTML():r.call(P,route)}})();
   (function(){var p=M.panels.trole; M.panels.trole=function(pn){var out=p(pn), t=DB.TEAM.filter(function(x){return out.indexOf("<h3>"+esc(x.name)+"</h3>")>=0})[0]; return t?out.replace('</div><div class="spf">','<div class="setrow"><div><b>Hours and time off</b><div class="m">'+hoursLine(t)+(t.off.length?" · "+M.plural(t.off.length,"time off","times off")+" planned":"")+'</div></div><button class="btn sm" data-act="rxhours" data-id="'+t.id+'">Open</button></div></div><div class="spf">'):out}})();
   var _cp=M.closePanel; M.closePanel=function(){W=null; EL=null; _cp()};
   M.rx={start:function(){X.started=true},pending:function(){return X.pending.length},refunds:refundsDue};
