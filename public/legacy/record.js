@@ -112,7 +112,6 @@
     }
     h+='</section>';
     if(p.form) h+='<section class="card"><div class="ch"><h3>What they told us</h3><span class="m">'+p.form.name+", "+p.form.when+'</span></div>'+p.form.qa.map(function(q){return '<div class="qa"><div class="m">'+esc(q[0])+'</div><div class="t">'+esc(q[1])+'</div></div>'}).join("")+'</section>';
-    h+=M.conv.html(p);
     h+='<section class="card"><div class="ch"><h3>Packages and credits</h3><button class="link" data-act="sell">Sell a package</button></div>';
     if(!p.plans.length) h+='<div class="empty"><span>'+(p.tx.length?"No active package. Sessions are paid one at a time.":"Nothing purchased yet.")+'</span></div>';
     p.plans.forEach(function(pl){
