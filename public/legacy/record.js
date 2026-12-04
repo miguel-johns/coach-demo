@@ -139,7 +139,7 @@
       (st.allTx?p.tx:p.tx.slice(0,4)).forEach(function(t){h+='<div class="tx"><span class="d">'+t[0]+'</span><span><span class="t" style="font-weight:500">'+esc(t[1])+'</span><span class="m"> '+esc(t[2])+'</span></span><span class="a">'+t[3]+'</span></div>'});
       if(p.tx.length>4) h+='<div style="margin-top:8px"><button class="link" data-act="alltx">'+(st.allTx?"Show fewer":"Show all "+p.tx.length)+'</button></div>';
     } else h+='<div class="empty"><span>No payments yet.</span></div>';
-    h+='</section></div><div class="col">';
+    h+='</section>'+M.docs.recordHTML(p)+notesHTML(p)+coachHTML(p)+'</div><div class="col">';
     h+='<section class="card"><div class="ch"><h3>Details</h3><button class="link" data-act="later" data-id="Editing details">Edit</button></div><dl>'
       +'<div><dt><label for="coachSel">Coach</label></dt><dd><select class="fld coachsel" id="coachSel" data-id="'+p.id+'"><option value="">None</option>'+M.coachOpts(p.coach)+'</select></dd></div>'
       +'<div><dt>Customer since</dt><dd>'+(p.since||"Not a customer yet")+'</dd></div><div><dt>Household</dt><dd>'+(hh?esc(hh.name):"None")+'</dd></div>'
@@ -156,14 +156,24 @@
         h+='<div class="row"><div class="what"><div class="t" style="font-weight:'+(me?600:500)+'">'+esc(m.n)+(me?' <span class="m">(this record)</span>':"")+'</div><div class="m">'+m.kind+(m.pays?" · Pays for the household":"")+'</div></div><div class="acts">'+(m.pays||m.kind==="Youth"?"":'<button class="btn sm quiet" data-act="hhpay" data-id="'+i+'">Set as payer</button>')+(me||!M.person(m.id)?"":'<button class="btn sm quiet" data-act="record" data-id="'+m.id+'">Open</button>')+'<button class="btn sm rm" data-act="hhrm" data-id="'+i+'">Remove</button></div></div>';
       });
     } else h+='<div class="empty"><span>Not in a household.</span><button class="btn sm" data-act="hhnew">Create a household</button></div>';
-    h+='</section>'+M.docs.recordHTML(p).replace(/<\/section>$/,"");
-    var nl=notes(p);
-    h+='</section><section class="card"><div class="ch"><h3>Team notes</h3></div>'
-      +(nl.length?nl.map(function(n){return '<div class="note"><div>'+esc(n.body)+'</div><div class="m">'+esc(n.by)+" · "+esc(n.day)+'</div></div>'}).join(""):'<div class="m">No notes yet.</div>')
-      +'<div class="m" style="margin-top:8px">The same notes show in the conversation.</div><form class="noteadd" id="noteForm"><input id="noteInput" type="text" placeholder="Add a note for the team" aria-label="Add a note for the team"><button class="btn sm" type="submit">Add</button></form></section>';
-    h+='<section class="card"><div class="ch"><h3>Coaching</h3></div>'+(p.coach?'<div>Client of '+esc(p.coach)+"."+(p.coaching?" "+esc(p.coaching):"")+'</div><div style="margin-top:8px"><button class="link" data-act="clopen" data-id="'+p.id+'">Open Client Profile</button></div>':'<div class="m">No coach assigned. Choose one under Details.</div>')+'</section>';
+    h+='</section>';
     return h+'</div></div>';
   };
+  function notesHTML(p){
+    var nl=notes(p);
+    return '<section class="card"><div class="ch"><h3>Team notes</h3><span class="m">Only your team sees these. They also show in Inbox.</span></div>'
+      +'<form class="noteadd" id="noteForm"><input id="noteInput" type="text" placeholder="Add a note for the team" aria-label="Add a note for the team"><button class="btn sm" type="submit">Add note</button></form>'
+      +(nl.length?'<div class="notes">'+nl.map(function(n){var by=n.by||"Team"; return '<div class="note"><div class="av" aria-hidden="true">'+esc(M.initials(by))+'</div><div class="nb"><div class="nm"><span class="t">'+esc(by)+'</span><span class="m">'+esc(n.day)+'</span></div><div>'+esc(n.body)+'</div></div></div>'}).join("")+'</div>':'<div class="empty"><span>No notes yet.</span></div>')
+      +'</section>';
+  }
+  function coachHTML(p){
+    var h='<section class="card"><div class="ch"><h3>Coaching</h3>'+(p.coach?'<button class="link" data-act="clopen" data-id="'+p.id+'">Open Client Profile</button>':"")+'</div>';
+    if(!p.coach) return h+'<div class="empty"><span>No coach assigned. Choose one under Details.</span></div></section>';
+    var txt=p.coaching||"", wk=/Week (\d+) of (\d+)/.exec(txt), prog=txt.replace(/\s*Week \d+ of \d+\.?/,"").replace(/[.\s]+$/,"");
+    h+='<div class="coachrow"><div class="av" aria-hidden="true">'+esc(M.initials(p.coach))+'</div><div class="what"><div class="t">'+esc(p.coach)+'</div><div class="m">'+(prog?esc(prog):"No program assigned yet")+'</div></div>';
+    if(wk){var n=+wk[1], of=+wk[2]; h+='<div class="cprog"><div class="m"><b>Week '+n+'</b> of '+of+'</div><div class="cmeter" role="progressbar" aria-label="Program progress" aria-valuemin="0" aria-valuemax="'+of+'" aria-valuenow="'+n+'"><i style="width:'+Math.min(100,Math.round(n/of*100))+'%"></i></div></div>'}
+    return h+'</div></section>';
+  }
   M.recordAfter=function(){var sc=$("scroll"); if(sc) sc.scrollTop=sc.scrollHeight};
   M.recordBrief=function(p){return {hd:esc(p.read[0]),items:p.read.slice(1).map(esc),hint:"Ask Milton about "+who(p),sugg:["Draft a reply","Book the next session"]}};
 
