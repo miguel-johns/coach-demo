@@ -1,6 +1,45 @@
 /* Contact Record: the one business page for every person. Follows the Contact Record design and spec. */
 (function(){
   var esc=M.esc, $=M.$, fm=M.fm, fd=M.fd, plural=M.plural, TODAY=DB.TODAY, GYM_NUM=DB.GYM.num;
+  function isMinor(m){return m.kind!=="Adult"}
+  function ageLabel(m){return isMinor(m)?"Child / minor":"Adult"}
+  function memberName(hh,id){var x=hh.members.filter(function(y){return y.id===id})[0]; return x?x.n:""}
+
+  function cardBrand(d){return /^3[47]/.test(d)?"Amex":/^4/.test(d)?"Visa":/^(5[1-5]|2[2-7])/.test(d)?"Mastercard":/^6(011|5)/.test(d)?"Discover":""}
+  function luhn(d){var s=0; for(var i=0;i<d.length;i++){var n=+d.charAt(d.length-1-i); if(i%2){n*=2; if(n>9) n-=9} s+=n} return s%10===0}
+  function groupCard(d){return cardBrand(d)==="Amex"?[d.slice(0,4),d.slice(4,10),d.slice(10,15)].filter(Boolean).join(" "):d.slice(0,16).replace(/(\d{4})(?=\d)/g,"$1 ")}
+  M.cardForm=function(){
+    return '<div class="ccform" role="group" aria-labelledby="ccHead"><div class="cchead"><span class="k" id="ccHead">Enter it now</span><span class="ccsafe"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 11V8a6 6 0 0 1 12 0v3M5 11h14v10H5z"/></svg>Secured by the payment processor</span></div>'
+      +'<div class="field"><label for="ccName">Name on card</label><input id="ccName" type="text" autocomplete="cc-name" placeholder="Full name"></div>'
+      +'<div class="field"><label for="ccNum">Card number</label><div class="ccnum"><input id="ccNum" type="text" inputmode="numeric" autocomplete="cc-number" placeholder="1234 1234 1234 1234" maxlength="19" aria-describedby="ccBrand"><span class="ccbrand" id="ccBrand" aria-live="polite"></span></div></div>'
+      +'<div class="ccgrid"><div class="field"><label for="ccExp">Expires</label><input id="ccExp" type="text" inputmode="numeric" autocomplete="cc-exp" placeholder="MM / YY" maxlength="7"></div><div class="field"><label for="ccCvc">Security code</label><input id="ccCvc" type="text" inputmode="numeric" autocomplete="cc-csc" placeholder="CVC" maxlength="4"></div><div class="field"><label for="ccZip">ZIP code</label><input id="ccZip" type="text" inputmode="numeric" autocomplete="postal-code" placeholder="67202" maxlength="5"></div></div>'
+      +'<div class="errmsg" id="ccErr" role="alert" hidden></div>'
+      +'<div class="ccfoot"><span class="m">Only the brand and last four digits are kept. Milton never sees the full number.</span><button class="link" type="button" data-act="cctest">Use a test card</button></div></div>';
+  };
+  M.readCard=function(){
+    var err=$("ccErr"), d=$("ccNum").value.replace(/\D/g,""), b=cardBrand(d), ex=$("ccExp").value.replace(/\D/g,""), cvc=$("ccCvc").value.replace(/\D/g,""), zip=$("ccZip").value.replace(/\D/g,"");
+    ["ccName","ccNum","ccExp","ccCvc","ccZip"].forEach(function(f){$(f).removeAttribute("aria-invalid")});
+    var fail=function(msg,f){err.textContent=msg; err.hidden=false; $(f).setAttribute("aria-invalid","true"); $(f).focus(); return null};
+    if(!$("ccName").value.trim()) return fail("Enter the name on the card.","ccName");
+    if(!b||d.length!==(b==="Amex"?15:16)||!luhn(d)) return fail("That card number is not valid.","ccNum");
+    var mm=+ex.slice(0,2), yy=2000+(+ex.slice(2,4)), ty=+TODAY.slice(0,4), tm=+TODAY.slice(5,7);
+    if(ex.length!==4||mm<1||mm>12) return fail("Enter the expiry as MM / YY.","ccExp");
+    if(yy<ty||(yy===ty&&mm<tm)) return fail("That card has expired.","ccExp");
+    if(cvc.length!==(b==="Amex"?4:3)) return fail("The security code is "+(b==="Amex"?"4":"3")+" digits.","ccCvc");
+    if(zip.length!==5) return fail("Enter the 5 digit ZIP code.","ccZip");
+    return b+" ending "+d.slice(-4);
+  };
+  M.acts.cctest=function(){$("ccName").value="Test Card"; $("ccNum").value="4242 4242 4242 4242"; $("ccBrand").textContent="Visa"; $("ccExp").value="08 / 29"; $("ccCvc").value="123"; $("ccZip").value="67202"; $("ccErr").hidden=true};
+  document.addEventListener("input",function(e){
+    var t=e.target, d;
+    if(t.id==="ccNum"){d=t.value.replace(/\D/g,"").slice(0,cardBrand(t.value.replace(/\D/g,""))==="Amex"?15:16); t.value=groupCard(d); $("ccBrand").textContent=cardBrand(d)}
+    else if(t.id==="ccExp"){d=t.value.replace(/\D/g,"").slice(0,4); t.value=d.length>2?d.slice(0,2)+" / "+d.slice(2):d}
+    else if(t.id==="ccCvc"||t.id==="ccZip") t.value=t.value.replace(/\D/g,"");
+  });
+  document.addEventListener("change",function(e){
+    var i=e.target.getAttribute&&e.target.getAttribute("data-hhage"); if(i==null) return;
+    var w=$("hhGw"+i); if(w) w.hidden=e.target.value!=="Minor";
+  });
   var st={pid:null,view:"up",past:false,allTx:false,filt:"all",ch:"Text",note:false,cc:null};
   function P(){return M.person(st.pid)}
   function plan(id){return P().plans.filter(function(x){return x.id===id})[0]}
@@ -149,12 +188,19 @@
       +'<div><dt>Email</dt><dd>'+(p.email?'<button class="link" style="font-size:15px" data-act="copy" data-id="'+p.email+'" title="Copy email">'+p.email+'</button>':"None yet")+'</dd></div>'
       +'<div><dt>Texts</dt><dd>'+(p.textOk?'<span class="chip ok">Allowed</span>':'<span class="chip warn">Opted out</span>')+'</dd></div>'
       +'<div><dt>Calls</dt><dd>From the gym number. Recorded with a notice.</dd></div><div><dt>Usually replies by</dt><dd>'+p.replies+'</dd></div><div><dt>Conversation owner</dt><dd>'+(p.owner||"Unassigned")+'</dd></div></dl></section>';
-    h+='<section class="card"><div class="ch"><h3>Household</h3>'+(hh?'<button class="link" data-act="panel" data-id="hh">Add a person</button>':"")+'</div>';
+    h+='<section class="card"><div class="ch"><h3>Household</h3>'+(hh?'<div class="acts"><button class="link" data-act="panel" data-id="hh">Add a person</button><button class="link" data-act="panel" data-id="hhedit">Edit</button></div>':"")+'</div>';
     if(hh){
-      hh.members.forEach(function(m,i){
-        var me=m.id===p.id;
-        h+='<div class="row"><div class="what"><div class="t" style="font-weight:'+(me?600:500)+'">'+esc(m.n)+(me?' <span class="m">(this record)</span>':"")+'</div><div class="m">'+m.kind+(m.pays?" · Pays for the household":"")+'</div></div><div class="acts">'+(m.pays||m.kind==="Youth"?"":'<button class="btn sm quiet" data-act="hhpay" data-id="'+i+'">Set as payer</button>')+(me||!M.person(m.id)?"":'<button class="btn sm quiet" data-act="record" data-id="'+m.id+'">Open</button>')+'<button class="btn sm rm" data-act="hhrm" data-id="'+i+'">Remove</button></div></div>';
+      var payer=hh.members.filter(function(x){return x.pays})[0], payerRec=payer&&M.person(payer.id);
+      h+='<div class="hhsum"><b>'+esc(hh.name)+'</b><span class="m">'+plural(hh.members.length,"member")+'</span></div>';
+      hh.members.forEach(function(m){
+        var me=m.id===p.id, minor=isMinor(m), g=minor&&m.guardian?memberName(hh,m.guardian):"";
+        h+='<div class="hhm"><div class="av'+(minor?" minor":"")+'" aria-hidden="true">'+esc(M.initials(m.n))+'</div><div class="what"><div class="t">'+esc(m.n)+(me?' <span class="m">(this record)</span>':"")+'</div>'
+          +'<div class="hhtags"><span class="chip'+(minor?" mist":"")+'">'+ageLabel(m)+'</span>'+(m.primary?'<span class="chip">Account holder</span>':"")+(m.pays?'<span class="chip ok">Pays for the household</span>':"")+'</div>'
+          +(minor?'<div class="m">'+(g?"Guardian: "+esc(g)+" · Not verified yet":'<span class="hhwarn">No guardian chosen</span>')+'</div>':"")
+          +(m.pays?'<div class="m">'+(payerRec&&payerRec.card?"Pays with "+esc(payerRec.card):"No card on file yet")+'</div>':"")
+          +'</div>'+(me||!M.person(m.id)?"":'<button class="btn sm quiet" data-act="record" data-id="'+m.id+'">Open</button>')+'</div>';
       });
+      h+='<div class="hhfoot m">'+(payer?esc(payer.n.split(" ")[0])+" can pay for anyone here. Their authorization is still needed at checkout.":"No family payer. Each person pays for themselves.")+'</div>';
     } else h+='<div class="empty"><span>Not in a household.</span><button class="btn sm" data-act="hhnew">Create a household</button></div>';
     h+='</section>';
     return h+'</div></div>';
@@ -187,7 +233,29 @@
   M.panels.hh=function(){
     var p=P(), hh=M.household(p), have=hh.members.map(function(m){return m.id});
     var cands=M.people().filter(function(c){return have.indexOf(c.id)<0&&!c.unnamed&&!M.household(c)}).slice(0,5);
-    return '<div class="sph"><div><h3>Add a person</h3><div class="m">'+esc(hh.name)+'</div></div>'+M.px+'</div><div class="spb"><div class="field"><label for="hhq">Find a contact</label><input id="hhq" type="search" placeholder="Name, phone or email"></div>'+cands.map(function(c){return '<div class="opt" style="grid-template-columns:1fr auto;align-items:center"><span><b>'+esc(c.name)+'</b><br><span class="m">'+M.status(c)+'</span></span><button class="btn sm" data-act="hhadd" data-id="'+c.id+'">Add</button></div>'}).join("")+'<div class="m">Each person keeps their own record. One adult pays for the household.</div></div>';
+    return '<div class="sph"><div><h3>Add a person</h3><div class="m">'+esc(hh.name)+'</div></div>'+M.px+'</div><div class="spb"><div class="field"><label for="hhq">Find a contact</label><input id="hhq" type="search" placeholder="Name, phone or email"></div>'
+      +'<div class="field"><label for="hhAddAge">They are</label><select id="hhAddAge"><option value="Adult">An adult</option><option value="Minor">A child / minor</option></select><div class="m">A child gets the account holder as their guardian. You can change it under Edit.</div></div>'
+      +cands.map(function(c){return '<div class="opt" style="grid-template-columns:1fr auto;align-items:center"><span><b>'+esc(c.name)+'</b><br><span class="m">'+M.status(c)+'</span></span><button class="btn sm" data-act="hhadd" data-id="'+c.id+'">Add</button></div>'}).join("")+'<div class="m">Each person keeps their own record. One adult can pay for the household.</div></div>';
+  };
+  M.panels.hhedit=function(){
+    var p=P(), hh=M.household(p);
+    if(!hh) return '<div class="sph"><div><h3>Edit household</h3></div>'+M.px+'</div><div class="spb"><div class="m">Not in a household.</div></div>';
+    var opts=function(sel,blank,skip){return (blank?'<option value="">'+blank+'</option>':"")+hh.members.filter(function(x){return x.id!==skip}).map(function(x){return '<option value="'+x.id+'"'+(x.id===sel?" selected":"")+'>'+esc(x.n)+'</option>'}).join("")};
+    var primary=(hh.members.filter(function(x){return x.primary})[0]||{}).id, payer=(hh.members.filter(function(x){return x.pays})[0]||{}).id;
+    return '<div class="sph"><div><h3>Edit household</h3><div class="m">Who is in it, who coordinates it and who can pay.</div></div>'+M.px+'</div><div class="spb">'
+      +'<div class="field"><label for="hhName">Household name</label><input id="hhName" type="text" autocomplete="off" value="'+esc(hh.name)+'"></div>'
+      +'<div class="k">Members '+hh.members.length+'</div><div class="hhed">'
+      +hh.members.map(function(m,i){var minor=isMinor(m);
+        return '<div class="hhedrow"><div class="hhedtop"><div><b>'+esc(m.n)+'</b>'+(m.id===p.id?'<div class="m">This record</div>':"")+'</div><button class="btn sm rm" data-act="hhrm" data-id="'+i+'">Remove</button></div>'
+          +'<div class="hhedf"><div class="field"><label for="hhAge'+i+'">Age group</label><select id="hhAge'+i+'" data-hhage="'+i+'"><option value="Adult"'+(minor?"":" selected")+'>Adult</option><option value="Minor"'+(minor?" selected":"")+'>Child / minor</option></select></div>'
+          +'<div class="field" id="hhGw'+i+'"'+(minor?"":" hidden")+'><label for="hhG'+i+'">Guardian</label><select id="hhG'+i+'">'+opts(m.guardian,"Choose a guardian",m.id)+'</select></div></div></div>'}).join("")
+      +'</div>'
+      +'<div class="field"><label for="hhPrim">Primary account holder</label><select id="hhPrim">'+opts(primary)+'</select><div class="m">Coordinates the household. This grants no payment, guardian or private-record access.</div></div>'
+      +'<div class="field"><label for="hhPay">Family payer</label><select id="hhPay">'+opts(payer,"No family payer")+'</select><div class="m">An adult who can pay for anyone here. Their authorization is still needed at checkout. Every member can receive package credits, including the payer.</div></div>'
+      +'<div class="errmsg" id="hhErr" role="alert" hidden></div>'
+      +'<div class="infobox">Whoever is selected at checkout receives the package and its credits. Saving charges nothing and does not move existing credits or memberships.</div>'
+      +'<div class="infobox">A guardian choice is a proposal. Authority and consent still need to be verified, for example when the guardian signs the minor waiver.</div>'
+      +'</div><div class="spf"><button class="btn pri" data-act="hhsave">Save changes</button><button class="btn" data-act="pclose">Cancel</button></div>';
   };
   M.panels.dates=function(pn){
     var dp=plan(pn.arg);
@@ -195,7 +263,7 @@
   };
   M.panels.card=function(){
     var p=P(), ncp=nextCharge(p);
-    return '<div class="sph"><div><h3>Card on file</h3><div class="m">'+(p.card?"Now: "+p.card:"No card yet")+'</div></div>'+M.px+'</div><div class="spb"><div class="k">Enter it now</div><div class="stripe">The secure card form from the payment processor goes here. Milton never sees or stores the card number.</div><div class="k" style="margin-top:8px">Or let them do it</div><button class="opt" data-act="cardlink"><b>Text a link to update the card</b><span class="m">They enter it on their own phone. Nothing is charged.</span></button><div class="m">Saving a card charges nothing. '+(p.card?"It replaces "+p.card+". ":"")+(ncp?"It is used for the next charge on "+fd(ncp.pl.next)+".":"It is used the next time something is charged.")+' Members can also change their card in the app.</div></div><div class="spf"><button class="btn pri" data-act="savecard">Save card</button><button class="btn" data-act="pclose">Cancel</button></div>';
+    return '<div class="sph"><div><h3>Card on file</h3><div class="m">'+(p.card?"Now: "+p.card:"No card yet")+'</div></div>'+M.px+'</div><div class="spb">'+M.cardForm()+'<div class="k" style="margin-top:8px">Or let them do it</div><button class="opt" data-act="cardlink"><b>Text a link to update the card</b><span class="m">They enter it on their own phone. Nothing is charged.</span></button><div class="m">Saving a card charges nothing. '+(p.card?"It replaces "+p.card+". ":"")+(ncp?"It is used for the next charge on "+fd(ncp.pl.next)+".":"It is used the next time something is charged.")+' Members can also change their card in the app.</div></div><div class="spf"><button class="btn pri" data-act="savecard">Save card</button><button class="btn" data-act="pclose">Cancel</button></div>';
   };
   M.panels.laterpkg=function(){
     var p=P();
@@ -242,7 +310,7 @@
     if(!chg.length) return done("No dates changed.");
     pl.start=ns; pl.next=nn; ev(p,M.you().name+" changed "+pl.name+": "+chg.join(", ")+"."+(why?" Reason: "+why:"")); done("Dates saved. Nothing was charged.");
   };
-  A.savecard=function(){var p=P(), old=p.card; p.card=old==="Mastercard ending 8210"?"Visa ending 3391":"Mastercard ending 8210"; M.panel=null; ev(p,M.you().name+" "+(old?"replaced the card on file":"added a card on file")+". Nothing was charged."); done(p.card+" saved. Nothing was charged.")};
+  A.savecard=function(){var p=P(), old=p.card, nc=M.readCard(); if(!nc) return; p.card=nc; M.panel=null; ev(p,M.you().name+" "+(old?"replaced the card on file":"added a card on file")+". Nothing was charged."); done(p.card+" saved. Nothing was charged.")};
   A.cardlink=function(){var p=P(); M.panel=null; p.thread.push({k:"auto",day:"Today",t:"just now",ch:"Text",src:"Payments",name:"Card update link",body:"Use this secure link to update your card on file. Nothing is charged."}); done("Link texted to "+who(p)+". Prototype only, nothing was sent.")};
   A.startlater=function(){
     var p=P(); if(!p.card){M.toast("Add a card on file first.");return}
@@ -261,16 +329,40 @@
     p.name=f+(l?" "+l:""); p.first=f; p.initials=M.initials(p.name); p.unnamed=false; p.tags=p.tags.filter(function(t){return t!=="Unsaved number"});
     M.panel=null; ev(p,M.you().name+" saved this number as "+p.name+"."); done("Saved as "+p.name+".");
   };
-  A.hhnew=function(){var p=P(), last=p.unnamed?"New":p.name.split(" ").slice(-1)[0]; p.household={name:last+" household",members:[{id:p.id,n:p.name,kind:"Adult",pays:true}]}; done(p.household.name+" created. "+Who(p)+" pays.")};
-  A.hhadd=function(id){var p=P(), c=M.person(id), hh=M.household(p); hh.members.push({id:c.id,n:c.name,kind:"Adult"}); c.hhRef=p.hhRef||p.id; M.panel=null; done(c.name+" added to the household.")};
+  A.hhnew=function(){var p=P(), last=p.unnamed?"New":p.name.split(" ").slice(-1)[0]; p.household={name:last+" household",members:[{id:p.id,n:p.name,kind:"Adult",pays:true,primary:true}]}; done(p.household.name+" created. "+Who(p)+" pays.")};
+  A.hhadd=function(id){
+    var p=P(), c=M.person(id), hh=M.household(p), age=$("hhAddAge")?$("hhAddAge").value:"Adult", m={id:c.id,n:c.name,kind:age};
+    if(age==="Minor"){var g=hh.members.filter(function(x){return x.primary&&!isMinor(x)})[0]||hh.members.filter(function(x){return !isMinor(x)})[0]; if(g) m.guardian=g.id}
+    hh.members.push(m); c.hhRef=p.hhRef||p.id; M.panel=null; done(c.name+" added to the household"+(age==="Minor"?" as a child / minor":"")+".");
+  };
   A.hhpay=function(id){var hh=M.household(P()); hh.members.forEach(function(x,i){x.pays=(i===+id)}); done(hh.members[+id].n+" now pays for the household.")};
   A.hhrm=function(id){
     var p=P(), hh=M.household(p), m=hh.members[+id], owner=M.person(p.hhRef||p.id);
-    if(m.pays && hh.members.length>1){M.toast("Set another payer before removing "+m.n+".");return}
+    if(m.pays && hh.members.length>1){M.toast("Choose another family payer before removing "+m.n+".");return}
+    if(m.id===owner.id && hh.members.length>1){M.toast("The household lives on "+m.n+"'s record. Remove the others first.");return}
     var c=M.person(m.id);
-    if(hh.members.length===1){owner.household=null; if(c) c.hhRef=null; return done(m.n+" is no longer in a household.")}
+    if(hh.members.length===1){owner.household=null; if(c) c.hhRef=null; M.panel=null; return done(m.n+" is no longer in a household.")}
     hh.members.splice(+id,1); if(c&&c.id!==owner.id){c.hhRef=null; c.household=null}
+    hh.members.forEach(function(x){if(x.guardian===m.id) x.guardian=null});
+    if(m.primary){var np=hh.members.filter(function(x){return !isMinor(x)})[0]; if(np) np.primary=true}
     done(m.n+" removed from the household.");
+  };
+  A.hhsave=function(){
+    var p=P(), hh=M.household(p), err=$("hhErr"), name=$("hhName").value.trim();
+    var ages=hh.members.map(function(m,i){return $("hhAge"+i).value});
+    var adult=function(id){var i=hh.members.map(function(x){return x.id}).indexOf(id); return i>=0&&ages[i]==="Adult"};
+    var prim=$("hhPrim").value, pay=$("hhPay").value, guards=hh.members.map(function(m,i){return ages[i]==="Minor"?$("hhG"+i).value:null});
+    var fail=function(msg,f){err.textContent=msg; err.hidden=false; if(f) $(f).focus()};
+    if(!name) return fail("Give the household a name.","hhName");
+    if(!ages.some(function(a){return a==="Adult"})) return fail("A household needs at least one adult.","hhAge0");
+    if(!adult(prim)) return fail("The primary account holder must be an adult.","hhPrim");
+    if(pay&&!adult(pay)) return fail("The family payer must be an adult.","hhPay");
+    for(var i=0;i<guards.length;i++){ if(ages[i]!=="Minor") continue;
+      if(!guards[i]) return fail(hh.members[i].n+" needs a guardian.","hhG"+i);
+      if(!adult(guards[i])) return fail("A guardian must be an adult.","hhG"+i); }
+    hh.name=name;
+    hh.members.forEach(function(m,i){m.kind=ages[i]; m.guardian=guards[i]||null; m.primary=m.id===prim; m.pays=m.id===pay});
+    M.panel=null; ev(p,M.you().name+" updated "+name+". Nothing was charged."); done("Household saved. Nothing was charged.");
   };
   A["in"]=function(id){var p=P(); done(M.sess.checkIn(p,appt(id)))};
   A.out=function(id){var p=P(); done(M.sess.checkOut(p,appt(id)))};
