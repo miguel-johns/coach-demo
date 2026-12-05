@@ -21,7 +21,7 @@ var DB = (function(){
       since:"Dec 15, 2025", coach:"Tori Lane",
       phone:"(316) 555-0142", email:"dana.whitfield@example.com", replies:"Text", owner:"Riley Chen",
       details:[["Birthday","March 8"],["Emergency contact","Chris Whitfield, (316) 555-0177"],["Came in through","Referred by a member"],["Added","Dec 12, 2025"]],
-      household:{name:"Whitfield household", members:[{id:"dana",n:"Dana Whitfield",kind:"Adult",pays:true},{id:"chris",n:"Chris Whitfield",kind:"Adult"},{id:"maya",n:"Maya Whitfield",kind:"Youth"}]},
+      household:{name:"Whitfield household", members:[{id:"dana",n:"Dana Whitfield",kind:"Adult",pays:true,primary:true},{id:"chris",n:"Chris Whitfield",kind:"Adult"},{id:"maya",n:"Maya Whitfield",kind:"Minor",guardian:"dana"}]},
       plans:[
         {id:"sp", name:"Semi-Private 2x per week", kind:"Membership", service:"Semi-private", price:"$449.00 a month", amt:449, start:"2026-11-01", next:"2026-12-01", open:1, booked:2, used:5, dates:true},
         {id:"rr", name:"Recovery Room 4-pack", kind:"Pack", service:"Recovery room", price:"$140.00", amt:140, size:4, when:"Bought Nov 2, expires Feb 2, 2027", open:0, booked:1, used:3},

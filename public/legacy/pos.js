@@ -275,9 +275,9 @@
   /* the Card on file panel is the same one the Contact Record uses */
   M.panels.poscard=function(){
     var c=cust();
-    return '<div class="sph"><div><h3>Card on file</h3><div class="m">'+(c.card?"Now: "+esc(c.card):"No card yet")+'</div></div>'+M.px+'</div><div class="spb"><div class="k">Enter it now</div><div class="stripe">The secure card form from the payment processor goes here. Milton never sees or stores the card number.</div><div class="k" style="margin-top:8px">Or let them do it</div><button class="opt" data-act="poscardlink"><b>Text a link to add the card</b><span class="m">They enter it on their own phone. Nothing is charged.</span></button><div class="m">Saving a card charges nothing. '+(laterOk()?"It is used for the first charge on "+fd(S.laterDate)+".":"It is used the next time something is charged.")+'</div></div><div class="spf"><button class="btn pri" data-act="poscardsave">Save card</button><button class="btn" data-act="pclose">Cancel</button></div>';
+    return '<div class="sph"><div><h3>Card on file</h3><div class="m">'+(c.card?"Now: "+esc(c.card):"No card yet")+'</div></div>'+M.px+'</div><div class="spb">'+M.cardForm()+'<div class="k" style="margin-top:8px">Or let them do it</div><button class="opt" data-act="poscardlink"><b>Text a link to add the card</b><span class="m">They enter it on their own phone. Nothing is charged.</span></button><div class="m">Saving a card charges nothing. '+(laterOk()?"It is used for the first charge on "+fd(S.laterDate)+".":"It is used the next time something is charged.")+'</div></div><div class="spf"><button class="btn pri" data-act="poscardsave">Save card</button><button class="btn" data-act="pclose">Cancel</button></div>';
   };
-  M.acts.poscardsave=function(){var c=cust(); c.card="Visa ending 2204"; M.closePanel(); renderRail(); M.toast(c.card+" saved. Nothing was charged.")};
+  M.acts.poscardsave=function(){var c=cust(), nc=M.readCard(); if(!nc) return; c.card=nc; M.closePanel(); renderRail(); M.toast(c.card+" saved. Nothing was charged.")};
   M.acts.poscardlink=function(){M.closePanel(); M.toast("Link texted to "+cust().phone+". Prototype only, nothing was sent.")};
   M.acts.pos=function(){open({})};
 })();
