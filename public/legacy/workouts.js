@@ -58,7 +58,7 @@
   /* ---------- the builder ---------- */
   function exRow(e,p,di,inGroup){
     var open=st.edit===e.uid, menu=st.menu===e.uid;
-    var h='<div class="wb-ex'+(open?" on":"")+'">'+(inGroup?'<span></span>':'<input type="checkbox" class="pick" data-wsel="'+e.uid+'"'+(st.sel[e.uid]?" checked":"")+' aria-label="Select '+esc(e.name)+'">')+'<div class="what"><b>'+esc(e.name)+'</b><div class="m">'+esc(rx(e))+'</div></div><span class="ract"><button class="btn sm quiet" data-act="wmove" data-id="'+e.uid+':-1" aria-label="Move up">&#8593;</button><button class="btn sm quiet" data-act="wmove" data-id="'+e.uid+':1" aria-label="Move down">&#8595;</button><button class="btn sm" data-act="wedit" data-id="'+e.uid+'">'+(open?"Done":"Edit")+'</button><span class="pswrap"><button class="btn sm quiet" data-act="wmenu" data-id="'+e.uid+'" aria-label="More for '+esc(e.name)+'" aria-expanded="'+menu+'">&#8943;</button>'+(menu?'<span class="menu"><button data-act="wswap" data-id="'+e.uid+'"><b>Swap exercise</b></button><button data-act="wdup" data-id="'+e.uid+'"><b>Duplicate exercise</b></button><button data-act="wrm" data-id="'+e.uid+'"><b>Remove exercise</b></button></span>':"")+'</span></span></div>';
+    var h='<div class="wb-ex'+(open?" on":"")+'" data-drop="e:'+e.uid+'" data-uid="'+e.uid+'">'+grip("e:"+e.uid,"Drag to move this exercise")+(inGroup?'<span></span>':'<input type="checkbox" class="pick" data-wsel="'+e.uid+'"'+(st.sel[e.uid]?" checked":"")+' aria-label="Select '+esc(e.name)+'">')+'<div class="what"><b>'+esc(e.name)+'</b>'+tagHTML(e.name)+'<div class="m">'+(e.unset?'<span class="wb-unset">Set target</span>':esc(rx(e)))+'</div></div><span class="ract"><button class="btn sm quiet" data-act="wmove" data-id="'+e.uid+':-1" aria-label="Move up">&#8593;</button><button class="btn sm quiet" data-act="wmove" data-id="'+e.uid+':1" aria-label="Move down">&#8595;</button><button class="btn sm" data-act="wedit" data-id="'+e.uid+'">'+(open?"Done":"Edit")+'</button><span class="pswrap"><button class="btn sm quiet" data-act="wmenu" data-id="'+e.uid+'" aria-label="More for '+esc(e.name)+'" aria-expanded="'+menu+'">&#8943;</button>'+(menu?'<span class="menu"><button data-act="wswap" data-id="'+e.uid+'"><b>Swap exercise</b></button><button data-act="wdup" data-id="'+e.uid+'"><b>Duplicate exercise</b></button><button data-act="wrm" data-id="'+e.uid+'"><b>Remove exercise</b></button></span>':"")+'</span></span></div>';
     if(st.swap===e.uid) h+='<div class="inplace" style="margin:0 0 8px">Pick the replacement from the exercise list. Sets, reps and rest carry over. <button class="btn sm quiet" data-act="wswap" data-id="">Cancel</button></div>';
     if(open){
       var units={Reps:["reps"],Time:["s","min"],Distance:["yd","m"],Calories:["cal"]}[e.measure];
@@ -70,26 +70,83 @@
   }
   function dayView(p,w,di){
     var d=w.days[di], t=totals(d), nsel=Object.keys(st.sel).filter(function(k){return st.sel[k]}).length, live=p.status==="Active";
-    var h='<section class="card"><div class="ch"><div class="rbar"><button class="btn sm quiet" data-act="wday" data-id="">&#8249; Week '+(st.week+1)+'</button><b>'+DAYS[di]+'</b></div><div class="acts">'+(p.status==="Active"&&p.clients.length?'<button class="btn sm hl" data-act="wrun" data-id="'+di+'">Start this workout</button>':"")+'<button class="btn sm" data-act="wcopyday">Copy workout</button><button class="btn sm quiet" style="color:var(--err)" data-act="wrmday">Remove workout</button></div></div><div class="ped" style="margin-top:6px"><div style="min-width:0"><div class="field"><label for="wbName">Workout name</label><input id="wbName" value="'+esc(d.name)+'"></div><div class="rbar" style="margin:10px 0"><span class="chip">'+M.plural(t.n,"exercise")+'</span><span class="chip">'+M.plural(t.sets,"set")+'</span><span class="chip">About '+t.mins+' min</span><span class="sp"></span>'+(nsel>1?'<select class="csel" data-wgroup="1" aria-label="Group the selected exercises"><option value="">Group '+nsel+' as</option>'+["Group","Warm-Up","Superset","Circuit","Giant Set","AMRAP","EMOM","Cool-Down"].map(function(k){return '<option>'+k+'</option>'}).join("")+'</select>':'<span class="m">Tick two or more to group them.</span>')+'</div>';
-    if(!d.items.length) h+='<div class="none">Nothing here yet. Add exercises from the list.</div>';
+    var lab=colLabel(p,w,di);
+    var h='<section class="wb-col wb-open" data-drop="w:'+di+'" aria-label="'+esc(lab)+', open for editing"><div class="wb-colh">'+grip("w:"+di,"Drag to move this workout")+'<span class="k">'+esc(lab)+'</span><span class="sp"></span><div class="acts">'+(p.status==="Active"&&p.clients.length?'<button class="btn sm hl" data-act="wrun" data-id="'+di+'">Start this workout</button>':"")+'<button class="btn sm" data-act="wpaste">Paste workout</button><button class="btn sm" data-act="wcopyday">Copy workout</button><button class="btn sm quiet" style="color:var(--err)" data-act="wrmday">Remove workout</button><button class="btn sm" data-act="wclose">Close</button></div></div><div class="wb-ed"><div style="min-width:0"><div class="field"><label for="wbName">Workout name</label><input id="wbName" value="'+esc(d.name)+'"></div><div class="rbar" style="margin:10px 0"><span class="chip">'+M.plural(t.n,"exercise")+'</span><span class="chip">'+M.plural(t.sets,"set")+'</span><span class="chip">About '+t.mins+' min</span><span class="sp"></span>'+(nsel>1?'<select class="csel" data-wgroup="1" aria-label="Group the selected exercises"><option value="">Group '+nsel+' as</option>'+["Group","Warm-Up","Superset","Circuit","Giant Set","AMRAP","EMOM","Cool-Down"].map(function(k){return '<option>'+k+'</option>'}).join("")+'</select>':'<span class="m">Tick two or more to group them.</span>')+'</div>';
+    if(!d.items.length) h+='<div class="none">Nothing here yet. Type an exercise below, paste a workout, or pick from the list.</div>';
     d.items.forEach(function(it){
       if(!it.g){h+=exRow(it,p,di,false); return}
-      h+='<div class="wb-group"><div class="wb-gh"><span class="chip mist">'+it.kind+'</span><input class="fld" style="flex:1 1 120px;width:auto" data-wg="'+it.uid+':name" value="'+esc(it.name)+'" aria-label="Group name"><label class="m">Rounds <input class="fld" type="number" min="1" style="width:60px" data-wg="'+it.uid+':rounds" value="'+it.rounds+'"></label><label class="m">Rest between, sec <input class="fld" type="number" min="0" step="15" style="width:70px" data-wg="'+it.uid+':rest" value="'+it.rest+'"></label><button class="sw" role="switch" data-act="whold" data-id="'+it.uid+'" aria-checked="'+!!it.hold+'" aria-label="Hold when copying with progression"></button><span class="m">Hold</span><button class="btn sm quiet" data-act="wungroup" data-id="'+it.uid+'">Ungroup</button><button class="btn sm quiet" data-act="wmove" data-id="'+it.uid+':-1" aria-label="Move group up">&#8593;</button><button class="btn sm quiet" data-act="wmove" data-id="'+it.uid+':1" aria-label="Move group down">&#8595;</button></div>'+it.items.map(function(e){return exRow(e,p,di,true)}).join("")+'</div>'});
+      h+='<div class="wb-group" data-drop="g:'+it.uid+'"><div class="wb-gh">'+grip("g:"+it.uid,"Drag to move this group")+'<span class="chip mist">'+it.kind+'</span><input class="fld" style="flex:1 1 120px;width:auto" data-wg="'+it.uid+':name" value="'+esc(it.name)+'" aria-label="Group name"><label class="m">Rounds <input class="fld" type="number" min="1" style="width:60px" data-wg="'+it.uid+':rounds" value="'+it.rounds+'"></label><label class="m">Rest between, sec <input class="fld" type="number" min="0" step="15" style="width:70px" data-wg="'+it.uid+':rest" value="'+it.rest+'"></label><button class="sw" role="switch" data-act="whold" data-id="'+it.uid+'" aria-checked="'+!!it.hold+'" aria-label="Hold when copying with progression"></button><span class="m">Hold</span><button class="btn sm quiet" data-act="wungroup" data-id="'+it.uid+'">Ungroup</button><button class="btn sm quiet" data-act="wmove" data-id="'+it.uid+':-1" aria-label="Move group up">&#8593;</button><button class="btn sm quiet" data-act="wmove" data-id="'+it.uid+':1" aria-label="Move group down">&#8595;</button></div>'+it.items.map(function(e){return exRow(e,p,di,true)}).join("")+'<div class="wb-addrow">'+addBox("g:"+it.uid,"Add exercise to this group")+'</div></div>'});
+    h+='<div class="wb-addrow">'+addBox("day","Add exercise","Add exercise, like Bench press 3x10")+'</div>';
     h+=(live?'<div class="m" style="margin-top:10px">This program is live. Changes save as you make them and show in the client\'s app.</div>':"")+'</div>';
     var q=st.q.toLowerCase(), R=DB.EX.filter(function(x){return x.status!=="Archived"&&(!q||x.name.toLowerCase().indexOf(q)>=0)&&(st.cat==="All"||(st.cat==="Recent"?st.recent.indexOf(x.name)>=0:x.cat===st.cat))});
     h+='<aside class="wb-side"><div class="k">'+(st.swap?"Pick the replacement":"Add exercises")+'</div><input class="search" id="wbq" type="search" placeholder="Search exercises" aria-label="Search exercises" value="'+esc(st.q)+'" style="max-width:none;width:100%;margin-top:6px"><div class="pills" style="margin-top:8px">'+["All","Recent","Lower","Upper","Core","Conditioning"].map(function(c){return '<button data-act="wcat" data-id="'+c+'" aria-pressed="'+(st.cat===c)+'">'+c+'</button>'}).join("")+'</div><div class="wb-res" id="wbres">'+resHTML(R)+'</div></aside></div></section>';
     return h;
   }
-  function resHTML(R){return R.length?R.slice(0,40).map(function(x){return '<button data-act="wadd" data-id="'+x.id+'"><b>'+esc(x.name)+'</b><span class="m">'+x.move+" · "+x.sets+" × "+x.target+(x.unit==="reps"?"":" "+x.unit)+'</span></button>'}).join(""):'<div class="m" style="padding:10px 4px">'+(st.cat==="Recent"?"Nothing added yet in this session.":"No exercise matches. Add it in Library.")+'</div>'}
+  function resHTML(R){return R.length?R.slice(0,40).map(function(x){return '<button data-act="wadd" data-id="'+x.id+'"><b>'+esc(x.name)+(x.custom?' <span class="wb-tag cus">Custom</span>':"")+'</b><span class="m">'+x.move+" · "+x.sets+" × "+x.target+(x.unit==="reps"?"":" "+x.unit)+'</span></button>'}).join(""):'<div class="m" style="padding:10px 4px">'+(st.cat==="Recent"?"Nothing added yet in this session.":"No exercise matches. Add it in Library.")+'</div>'}
   function builderHTML(p){
     var tpl=p.id.indexOf("tp")===0, w=p.weeks[Math.min(st.week,p.weeks.length-1)]; if(st.week>=p.weeks.length) st.week=p.weeks.length-1;
-    var h='<button class="backl" data-act="wopen" data-id="">&#8249; All programs</button><section class="card"><div class="ch" style="margin:0"><div style="flex:1 1 260px;min-width:0"><input class="wb-title" id="wbTitle" value="'+esc(p.name)+'" aria-label="Program name"><div class="rbar" style="margin-top:6px">'+tchip(p.type)+(tpl?'<span class="chip">Template</span>':schip(p.status))+'<span class="m">'+(p.clients&&p.clients.length?esc(p.type==="Private"?p.clients[0]:p.clients.length+" enrolled")+(p.start?" · started "+DB.CP.f.sd(p.start):""):"Not assigned yet")+" · "+M.plural(p.weeks.length,"week")+", "+perWeek(p)+' days a week</span></div></div><div class="acts">'+(tpl?'<button class="btn hl" data-act="wnew" data-id="'+p.id+'">Use template</button>':(p.status==="Draft"?'<button class="btn hl" data-act="wassign">Assign</button>':"")+(p.status==="Active"&&p.clients.length?'<button class="btn hl" data-act="wrun" data-id="">Start workout</button>':"")+(p.pid?'<button class="btn sm" data-act="clopen" data-id="'+p.pid+'">Open client</button>':"")+'<button class="btn sm" data-act="wtemplate">Save as template</button><button class="btn sm quiet" data-act="warch">'+(p.status==="Archived"?"Make it a draft again":"Archive")+'</button>')+'</div></div></section>';
+    var h='<button class="backl" data-act="wopen" data-id="">&#8249; All programs</button><section class="card"><div class="ch" style="margin:0"><div style="flex:1 1 260px;min-width:0"><input class="wb-title" id="wbTitle" value="'+esc(p.name)+'" aria-label="Program name"><div class="rbar" style="margin-top:6px">'+(tpl?tchip(p.type)+'<span class="chip">Template</span>':schip(p.status))+'<span class="m">'+(p.clients&&p.clients.length?esc(p.type==="Private"?p.clients[0]:p.clients.length+" enrolled")+(p.start?" · started "+DB.CP.f.sd(p.start):""):"Not assigned yet")+" · "+M.plural(p.weeks.length,"week")+", "+perWeek(p)+' days a week</span></div></div><div class="acts">'+(tpl?'<button class="btn hl" data-act="wnew" data-id="'+p.id+'">Use template</button>':(p.status!=="Archived"?'<button class="btn'+(p.clients.length?"":" hl")+'" data-act="wassign">'+esc(asgLabel(p))+'</button>':"")+(p.status==="Active"&&p.clients.length?'<button class="btn hl" data-act="wrun" data-id="">Start workout</button>':"")+(p.pid?'<button class="btn sm" data-act="clopen" data-id="'+p.pid+'">Open client</button>':"")+'<button class="btn sm" data-act="wtemplate">Save as template</button><button class="btn sm quiet" data-act="warch">'+(p.status==="Archived"?"Make it a draft again":"Archive")+'</button>')+'</div></div><div class="rbar wb-hrow">'+(tpl?"":typeCtl(p))+'<span class="sp"></span>'+layCtl(p)+'</div>'+(st.typeBlock?'<div class="warnbox wb-tblock" role="alert"><span>'+esc(st.typeBlock)+'</span><button class="btn sm" data-act="wassign">Open Assign</button></div>':"")+'</section>';
     h+='<div class="rbar" style="margin:14px 0 12px"><div class="ptabs" style="margin:0;flex:1 1 auto">'+p.weeks.map(function(x,i){return '<button data-act="wweek" data-id="'+i+'"'+(i===st.week?' aria-current="page"':"")+'>Week '+(i+1)+'</button>'}).join("")+'</div><button class="btn sm" data-act="waddweek">Add week</button><button class="btn sm" data-act="wcopyweek">Copy week</button></div>';
-    if(st.day!=null&&w.days[st.day]) return h+dayView(p,w,st.day);
-    h+='<div class="wb-week">'+DAYS.map(function(dn,i){var d=w.days[i]; if(!d) return '<div class="wb-day rest"><div class="k">'+dn+'</div><div class="m">Rest</div><button class="btn sm" data-act="waddday" data-id="'+i+'">Add workout</button></div>'; var t=totals(d);
-      return '<button class="wb-day" data-act="wday" data-id="'+i+'"><span class="k">'+dn+'</span><b>'+esc(d.name)+'</b><span class="m">'+M.plural(t.n,"exercise")+" · "+t.sets+" sets · about "+t.mins+' min</span><span class="wb-list">'+flat(d).slice(0,5).map(function(e){return '<span>'+esc(e.name)+'</span>'}).join("")+(t.n>5?'<span class="m">and '+(t.n-5)+' more</span>':"")+'</span></button>'}).join("")+'</div>';
-    return h;
+    if(st.day!=null&&!w.days[st.day]) st.day=null;
+    var rot=layout(p)==="rotation", open=st.day!=null, cols=[], widths=[];
+    (rot?order(w):[0,1,2,3,4,5,6]).forEach(function(i){var d=w.days[i];
+      if(!d){cols.push('<div class="wb-col wb-rest" data-drop="r:'+i+'"><div class="k">'+DAYS[i]+'</div><div class="m">Rest</div><button class="btn sm" data-act="waddday" data-id="'+i+'" aria-label="Add a workout on '+DAYS[i]+'">'+(open?"Add":"Add workout")+'</button></div>'); widths.push(open?"minmax(64px,.45fr)":"minmax(96px,1fr)"); return}
+      if(i===st.day){cols.push(dayView(p,w,i)); widths.push("minmax(380px,3fr)")} else {cols.push(sumCol(p,w,i)); widths.push(open?"minmax(108px,.8fr)":"minmax(120px,1fr)")}
+    });
+    if(rot){var n=order(w).length; cols.push('<div class="wb-col wb-addcol" data-drop="n:">'+(n<7?'<button class="btn sm" data-act="waddrot">Add workout</button><span class="m">Next in the rotation: '+LET[n]+'</span>':'<span class="m">A week holds up to 7 workouts.</span>')+'</div>'); widths.push(open?"minmax(84px,.5fr)":(n?"minmax(130px,.8fr)":"minmax(220px,1fr)"))}
+    h+='<div class="wb-week'+(open?" has-open":"")+'" style="--wbcols:'+widths.join(" ")+'">'+cols.join("")+'</div>';
+    return '<div class="wb-root">'+h+'</div>';
   }
+  /* ---------- layout, summaries, type ---------- */
+  var LET="ABCDEFG", TYPES=[["Private","Private"],["Semi","Semi-private"],["Group","Group"]], TNAME={Private:"Private",Semi:"Semi-private",Group:"Group"};
+  function layout(p){return p.layout||"rotation"}
+  function order(w){var o=(w.rot||[]).filter(function(i,k,a){return w.days[i]&&a.indexOf(i)===k}); w.days.forEach(function(d,i){ if(d&&o.indexOf(i)<0) o.push(i)}); w.rot=o; return o}
+  function colLabel(p,w,di){return layout(p)==="rotation"?"Workout "+LET[order(w).indexOf(di)]:DAYS[di]}
+  function nextLetter(w){var used=w.days.filter(Boolean).map(function(d){var m=/^Workout ([A-G])\b/.exec(d.name); return m&&m[1]}), pos=LET[order(w).length]; if(pos&&used.indexOf(pos)<0) return pos; for(var i=0;i<7;i++) if(used.indexOf(LET[i])<0) return LET[i]; return ""}
+  function freeDay(w){var o=order(w), last=o.length?Math.max.apply(null,o):-1, i; for(i=last+1;i<7;i++) if(!w.days[i]) return i; for(i=0;i<7;i++) if(!w.days[i]) return i; return -1}
+  function newDay(w,i,items){w.days[i]={name:("Workout "+nextLetter(w)).trim(),items:items||[]}; order(w); return w.days[i]}
+  function grip(ref,label){return '<span class="wb-grip" draggable="true" data-drag="'+ref+'" title="'+esc(label)+'" aria-hidden="true"></span>'}
+  function sumRx(e,inG){ if(e.unset) return '<span class="wb-unset">Set target</span>'; var u=e.unit==="reps"?(inG?" reps":""):" "+e.unit; return esc((inG?"":e.sets+" × ")+e.target+u)}
+  function sumItem(it){ if(it.g) return '<span class="wb-sg"><span class="k">'+esc(it.name||it.kind)+" · "+it.rounds+(it.rounds===1?" round":" rounds")+'</span>'+it.items.map(function(x){return '<span class="wb-si"><span>'+esc(x.name)+'</span><i>'+sumRx(x,true)+'</i></span>'}).join("")+'</span>'; return '<span class="wb-si"><span>'+esc(it.name)+'</span><i>'+sumRx(it)+'</i></span>'}
+  function sumCol(p,w,i){var d=w.days[i], t=totals(d), lab=colLabel(p,w,i);
+    return '<div class="wb-col wb-sum" data-drop="w:'+i+'"><div class="wb-colh">'+grip("w:"+i,"Drag to move this workout")+'<span class="k">'+esc(lab)+'</span></div><button class="wb-sumb" data-act="wday" data-id="'+i+'" aria-label="Open '+esc(d.name)+' to edit"><b>'+esc(d.name)+'</b><span class="m">'+M.plural(t.n,"exercise")+" · about "+t.mins+' min</span><span class="wb-list">'+(d.items.length?d.items.map(sumItem).join(""):'<span class="m">No exercises yet</span>')+'</span></button></div>'}
+  function capOf(p,t){return t==="Private"?1:(p.type===t&&p.cap?p.cap:(t==="Semi"?4:20))}
+  function asgLabel(p){var n=p.clients.length; if(!n) return "Assign"; if(n===1) return "Assigned to "+p.clients[0]; return n+" of "+capOf(p,p.type)+" assigned"}
+  function pills(lbl,act,opts,on){return '<div class="wb-ctl"><span class="k">'+lbl+'</span><div class="pills" role="group" aria-label="'+lbl+'">'+opts.map(function(o){return '<button data-act="'+act+'" data-id="'+o[0]+'" aria-pressed="'+(on===o[0])+'">'+o[1]+'</button>'}).join("")+'</div></div>'}
+  function typeCtl(p){return pills("Type","wsettype",TYPES,p.type)}
+  function layCtl(p){return pills("Layout","wlayout",[["rotation","Rotation A·B·C"],["days","Set days"]],layout(p))}
+  /* ---------- typed adding, custom movements, paste ---------- */
+  var ALIAS={db:"dumbbell",bb:"barbell",kb:"kettlebell",rdl:"romanian deadlift",ohp:"overhead press"};
+  function splitRx(s){s=String(s||"").trim(); var m=/^(.+?)[\s,]+(\d+)\s*x\s*(\d+)\s*([a-z]*)$/i.exec(s); return m?{name:m[1].trim(),sets:+m[2],target:+m[3],u:m[4].toLowerCase()}:{name:s}}
+  function unitFrom(u){return u==="s"||u==="sec"?"s":(u==="min"||u==="yd"||u==="m"||u==="cal"?u:"reps")}
+  function matches(q){var t=q.toLowerCase().split(/\s+/).filter(Boolean).map(function(x){return ALIAS[x]||x}); if(!t.length) return [];
+    return DB.EX.filter(function(x){var n=x.name.toLowerCase(); return x.status!=="Archived"&&t.every(function(w){return n.indexOf(w)>=0})}).sort(function(a,b){var s=t.join(" "), ia=a.name.toLowerCase().indexOf(s)===0?0:1, ib=b.name.toLowerCase().indexOf(s)===0?0:1; return ia-ib||a.name.localeCompare(b.name)}).slice(0,7)}
+  function nice(s){return s===s.toLowerCase()?s.charAt(0).toUpperCase()+s.slice(1):s}
+  function newMove(name){var x={id:"xc"+(++uid),name:name,move:"Custom",cat:"Other",equip:"Not set",muscles:"Not set",sets:3,target:10,unit:"reps",video:false,status:"Active",why:"",source:"Your gym",cues:"",custom:true,fresh:true,updated:TODAY}; DB.EX.push(x); return x}
+  function ensureDef(nm,news){var d=exDef(nm); if(d) return d; d=newMove(nice(nm)); if(news) news.push(d.name); return d}
+  function mkFrom(nm,r,news){var d=ensureDef(nm,news), e; if(r.sets){e=mkEx(d.name,r.sets,r.target,r.u?unitFrom(r.u):d.unit)} else {e=mkEx(d.name); e.unset=true} return e}
+  function tagHTML(name){var d=exDef(name); return d&&d.custom?'<button class="wb-tag '+(d.fresh?"new":"cus")+'" data-act="wmvopen" data-id="'+d.id+'" aria-label="'+(d.fresh?"New movement. Add details for ":"Custom movement. Edit details for ")+esc(d.name)+'">'+(d.fresh?"New":"Custom")+'</button>':""}
+  function addBox(where,label,ph){var id="wbadd-"+where.replace(/[^a-z0-9]/gi,"");
+    return '<div class="wb-addbox"><input id="'+id+'" class="fld wb-addin" data-addin="'+where+'" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="'+id+'-l" aria-label="'+esc(label)+'" placeholder="'+esc(ph||label)+'"><div class="wb-ac" id="'+id+'-l" role="listbox" aria-label="Matching exercises" hidden></div></div>'}
+  var GROUPWORD=/superset|circuit|emom|amrap|warm|cool|giant|round|rest/i;
+  function parsePaste(text,news){
+    var L=String(text||"").split("\n").map(function(s){return s.trim()}), out=[], g=null, child=null, i;
+    var rxOnly=function(s){return /^\d+\s*x\s*\d+\s*[a-z]*$/i.test(s||"")}, hasRx=function(s){return /\d+\s*x\s*\d+|\d+\s*rounds?/i.test(s||"")};
+    for(i=0;i<L.length;i++){var s=L[i];
+      if(!s){g=null; continue}
+      if(rxOnly(s)) continue;
+      if(rxOnly(L[i+1])){var r=splitRx(s+" "+L[i+1].replace(/\s+/g,"")), e=mkFrom(r.name,r,news); if(g){e.sets=1; e.rest=0; g.items.push(e)} else out.push(e); continue}
+      if(hasRx(s)){var m=/^(.*?)\s*(\d.*)$/.exec(s), head=(m?m[1]:s).replace(/[-–:·,]+$/,"").trim(), tail=m?m[2]:"", nx=L[i+1];
+        if(GROUPWORD.test(s)||(nx&&!hasRx(nx)&&!rxOnly(L[i+2]))){var h=head.toLowerCase();
+          var sx=/(\d+)\s*x\s*(\d+)/i.exec(tail), rd=/(\d+)\s*rounds?/i.exec(tail), rs=/(\d+)\s*s(?:ec)?\s*rest/i.exec(tail), tm=!rs&&/(\d+)\s*s(?:ec)?\b/i.exec(tail);
+          var kind=/superset/.test(h)?"Superset":/emom/.test(h)?"EMOM":/warm/.test(h)?"Warm-Up":/circuit/.test(h)?"Circuit":/amrap/.test(h)?"AMRAP":/giant/.test(h)?"Giant Set":/cool/.test(h)?"Cool-Down":"Group";
+          child=sx?{sets:1,target:+sx[2],u:""}:(tm?{sets:1,target:+tm[1],u:"s"}:null);
+          g={uid:"g"+(++uid),g:true,kind:kind,name:head&&h!==kind.toLowerCase()?head:kind,rounds:sx?+sx[1]:(rd?+rd[1]:3),rest:rs?+rs[1]:0,hold:false,items:[]}; out.push(g); continue}
+      }
+      var r2=splitRx(s);
+      if(g){var e2=r2.sets?mkFrom(r2.name,{sets:1,target:r2.target,u:r2.u},news):mkFrom(r2.name,child||{},news); e2.sets=1; e2.rest=0; g.items.push(e2); continue}
+      out.push(mkFrom(r2.name,r2,news))}
+    return out.filter(function(it){return !it.g||it.items.length})}
   /* ---------- panels: new, copy, assign ---------- */
   M.panels.wnew=function(){var n=st.neu; return '<div class="sph"><div><h3>New program</h3><div class="m">Write it first. Decide who gets it when you assign.</div></div>'+M.px+'</div><form class="spb" id="wnewForm"><div class="k">Start from</div><button type="button" class="opt" data-act="wnewfrom" data-id="" aria-pressed="'+(!n.from)+'"><b>A blank program</b><span class="m">Seven rest days, ready for your first workout.</span></button>'+TEMPLATES.map(function(t){return '<button type="button" class="opt" data-act="wnewfrom" data-id="'+t.id+'" aria-pressed="'+(n.from===t.id)+'"><b>'+esc(t.name)+'</b><span class="m">'+esc(t.goal)+'</span></button>'}).join("")+'<div class="field"><label for="wnName">Name</label><input id="wnName" value="'+esc(n.name)+'" autocomplete="off" autofocus><div class="errmsg" id="wnErr" hidden>Give the program a name.</div></div><div class="two"><div class="field"><label for="wnWeeks">Length, in weeks</label><input id="wnWeeks" type="number" min="1" max="52" value="'+n.weeks+'"></div><div class="field"><label>Type</label><div class="pills">'+["Private","Semi","Group"].map(function(t){return '<button type="button" data-act="wnewtype" data-id="'+t+'" aria-pressed="'+(n.type===t)+'">'+(t==="Semi"?"Semi-private":t)+'</button>'}).join("")+'</div></div></div></form><div class="spf"><button class="btn pri" data-act="wnewgo">Create draft</button><button class="btn" data-act="pclose">Cancel</button></div>'};
   M.panels.wsess=function(){
@@ -206,4 +263,136 @@
   });
   M.inputs.push(function(el){ if(el.id==="wbq"&&$("wbres")){st.q=el.value; var q=st.q.toLowerCase(); $("wbres").innerHTML=resHTML(DB.EX.filter(function(x){return x.status!=="Archived"&&(!q||x.name.toLowerCase().indexOf(q)>=0)&&(st.cat==="All"||(st.cat==="Recent"?st.recent.indexOf(x.name)>=0:x.cat===st.cat))}))} });
   var ob=M.onBlank; M.onBlank=function(){ if(st.menu){st.menu=null; if(M.route.page==="workouts") M.render()} if(ob) ob() };
+
+  /* ---------- in-place editing, layout, type ---------- */
+  function inBuilder(){return M.route.page==="workouts"&&!!M.route.id&&!!cur()}
+  function wk(){return cur().weeks[st.week]}
+  function closeDay(){grab(); flushPending(); st.day=null; st.edit=null; st.sel={}; st.menu=null; st.swap=null; M.render()}
+  function focusId(id){var n=id&&$(id); if(n) n.focus()}
+  A.wopen=function(id){grab(); st.week=0; st.day=null; st.edit=null; st.sel={}; st.menu=null; st.swap=null; st.typeBlock=null; var p=id&&prog(id); if(p&&p.weeks[0]){var o=order(p.weeks[0]); if(o.length===1) st.day=o[0]} M.go(id?{page:"workouts",id:id}:{page:"workouts"})};
+  A.wday=function(id){grab(); flushPending(); st.day=id===""?null:+id; st.edit=null; st.sel={}; st.menu=null; st.swap=null; M.render()};
+  A.wclose=function(){closeDay()};
+  A.wweek=function(id){grab(); var keep=st.day; st.week=+id; st.edit=null; st.sel={}; st.day=keep!=null&&wk().days[keep]?keep:null; M.render()};
+  A.waddday=function(id){grab(); flushPending(); newDay(wk(),+id); st.day=+id; st.edit=null; st.sel={}; M.render(); var e=$("wbName"); if(e) e.select()};
+  A.waddrot=function(){grab(); flushPending(); var w=wk(), i=freeDay(w); if(i<0) return M.toast("A week holds up to 7 workouts."); newDay(w,i); st.day=i; st.edit=null; st.sel={}; M.render(); var e=$("wbName"); if(e) e.select()};
+  A.wlayout=function(id){grab(); var p=cur(); if(layout(p)===id) return; p.layout=id; M.render()};
+  function blockMsg(p,id){var c=capOf(p,id), n=p.clients.length; return TNAME[id]+" holds "+c+" "+(c===1?"person":"people")+" and "+n+" "+(n===1?"is":"are")+" assigned. Remove "+(n-c)+" in Assign, then switch."}
+  function syncAsg(){ if(M.panel&&M.panel.name==="wasg") M.renderPanel()}
+  A.wsettype=function(id){grab(); var p=cur(); if(!p||p.type===id) return; if(p.clients.length>capOf(p,id)){st.typeBlock=blockMsg(p,id); return M.render()}
+    var prev={type:p.type,cap:p.cap}; p.cap=capOf(p,id); p.type=id; st.typeBlock=null; M.render(); syncAsg();
+    M.toast("Changed to "+TNAME[id]+". Workouts and schedules did not change.",function(){p.type=prev.type; p.cap=prev.cap; st.typeBlock=null; M.render(); syncAsg()})};
+  A.wasgtype=function(id){agrab(); var p=cur(); if(p.type===id) return; if(p.clients.length>capOf(p,id)){var er=$("waErr"); if(er) er.textContent=blockMsg(p,id); return} p.cap=capOf(p,id); p.type=id; if(id==="Private") st.asg.who=st.asg.who.slice(0,1); st.typeBlock=null; M.renderPanel(); M.render()};
+  var editOrig=A.wedit; A.wedit=function(id){ if(st.edit){var f=find(st.edit); if(f) f.e.unset=false} return editOrig.apply(this,arguments)};
+
+  /* ---------- Assign: training days ---------- */
+  function dupDay(a){for(var i=0;i<a.length;i++) if(a.indexOf(a[i])!==i) return a[i]; return null}
+  function applyDays(p,days){p.weeks.forEach(function(w){var o=order(w), nd=[null,null,null,null,null,null,null], rot=[]; o.forEach(function(di,k){var t=days[k]!=null?days[k]:di; if(nd[t]) t=nd.indexOf(null); nd[t]=w.days[di]; rot.push(t)}); w.days=nd; w.rot=rot})}
+  var asgPanel=M.panels.wasg; M.panels.wasg=function(){var h=asgPanel.apply(this,arguments), a=st.asg, p=cur(); if(!a||a.step===2||!p) return h;
+    var w=p.weeks[0], o=order(w); if(!o.length) return h; if(!a.days||a.days.length!==o.length) a.days=o.slice(); var dd=dupDay(a.days);
+    var sec='<div class="field"><span class="k">Training days</span><div class="m">The day each workout lands on, every week.</div><div class="wb-tdays">'+o.map(function(di,k){return '<div class="wb-tday"><label for="wtd'+k+'">'+esc(w.days[di].name)+'</label><select id="wtd'+k+'" data-wtd="'+k+'">'+DAYS.map(function(dn,j){return '<option value="'+j+'"'+(a.days[k]===j?" selected":"")+'>'+dn+'</option>'}).join("")+'</select></div>'}).join("")+'</div>'+(dd!=null?'<div class="errmsg" role="alert">Two workouts are on '+DAYS[dd]+'. Give each one its own day.</div>':"")+'</div>';
+    return h.replace('<div class="field"><label for="waCoach">',sec+'<div class="field"><label for="waCoach">')};
+  M.changes.push(function(t){ if(t.dataset&&t.dataset.wtd!=null&&st.asg){agrab(); st.asg.days[+t.dataset.wtd]=+t.value; M.renderPanel(); focusId(t.id)}});
+  var asgStep=A.wasgstep; A.wasgstep=function(id){var a=st.asg;
+    if(+id===2&&a&&a.days){var dd=dupDay(a.days); if(dd!=null){var er=$("waErr"); if(er) er.textContent="Two workouts are on "+DAYS[dd]+". Give each one its own day."; return} agrab(); applyDays(cur(),a.days); st.day=null; M.render()}
+    return asgStep.apply(this,arguments)};
+
+  /* ---------- typed adding ---------- */
+  var ac={el:null,i:-1,list:[]};
+  function addTyped(where,text,pick){var d=day(); if(!d) return null; var r=splitRx(text), nm=pick||r.name; if(!nm) return null; var f=null;
+    if(where.indexOf("g:")===0){f=find(where.slice(2)); if(!f||!f.e.g) return null}
+    var news=[], e=mkFrom(nm,r,news); if(f){e.sets=1; e.rest=0; f.e.items.push(e)} else d.items.push(e);
+    if(st.recent.indexOf(e.name)<0) st.recent.unshift(e.name); return {e:e,news:news}}
+  function newsToast(news){ if(news.length) M.toast('"'+news[0]+'" added to your library as a new movement.')}
+  function flushPending(skip){var news=[], any=false; Array.prototype.forEach.call(document.querySelectorAll(".wb-addin"),function(inp){ if(!inp.value.trim()||(skip&&inp.parentNode.contains(skip))) return; var r=addTyped(inp.dataset.addin,inp.value); inp.value=""; if(r){any=true; news=news.concat(r.news)}}); if(news.length) setTimeout(function(){newsToast(news)},0); return any}
+  function acClose(inp){ if(!inp) return; var b=$(inp.getAttribute("aria-controls")); if(b){b.hidden=true; b.innerHTML=""} inp.setAttribute("aria-expanded","false"); inp.removeAttribute("aria-activedescendant"); if(ac.el===inp) ac={el:null,i:-1,list:[]}}
+  function acRender(inp){var q=splitRx(inp.value).name, b=$(inp.getAttribute("aria-controls")); if(!b) return;
+    if(q.replace(/\s/g,"").length<2) return acClose(inp);
+    var L=matches(q), exact=L.some(function(x){return x.name.toLowerCase()===q.toLowerCase()}), items=L.map(function(x){return {name:x.name,x:x}});
+    if(!exact) items.push({name:nice(q),neu:true});
+    if(ac.el!==inp||ac.i>=items.length) ac.i=-1; ac.el=inp; ac.list=items;
+    b.innerHTML=items.map(function(it,k){return '<div role="option" id="'+b.id+'-'+k+'" class="wb-aco'+(it.neu?" neu":"")+'" data-ack="'+k+'" aria-selected="'+(k===ac.i)+'">'+(it.neu?'+ Add "'+esc(it.name)+'" as a new movement':'<b>'+esc(it.name)+'</b>'+(it.x.custom?'<span class="wb-tag cus">Custom</span>':"")+'<span class="m">'+esc(it.x.move)+'</span>')+'</div>'}).join("");
+    b.hidden=false; inp.setAttribute("aria-expanded","true");
+    if(ac.i>=0){inp.setAttribute("aria-activedescendant",b.id+"-"+ac.i); var o=$(b.id+"-"+ac.i); if(o&&o.scrollIntoView) o.scrollIntoView({block:"nearest"})} else inp.removeAttribute("aria-activedescendant")}
+  function doAdd(inp,pick){var id=inp.id; grab(); var r=addTyped(inp.dataset.addin,inp.value,pick); if(!r) return; inp.value=""; acClose(inp); M.render(); focusId(id); newsToast(r.news)}
+  document.addEventListener("input",function(e){var t=e.target; if(t.classList&&t.classList.contains("wb-addin")){ac.i=-1; acRender(t)}},true);
+  document.addEventListener("focusout",function(e){var t=e.target; if(t.classList&&t.classList.contains("wb-addin")) acClose(t)},true);
+  document.addEventListener("mousedown",function(e){var o=e.target.closest&&e.target.closest(".wb-aco"); if(!o||!ac.el) return; e.preventDefault(); var it=ac.list[+o.dataset.ack]; if(it) doAdd(ac.el,it.neu?null:it.name)},true);
+  document.addEventListener("keydown",function(e){var t=e.target;
+    if(t.classList&&t.classList.contains("wb-addin")){
+      if(e.isComposing||e.keyCode===229) return;
+      var open=ac.el===t&&ac.list.length>0;
+      if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault(); if(!open) return acRender(t); ac.i=e.key==="ArrowDown"?Math.min(ac.i+1,ac.list.length-1):Math.max(ac.i-1,-1); return acRender(t)}
+      if(e.key==="Tab"&&open&&!e.shiftKey){var it=ac.list[ac.i>=0?ac.i:0]; if(it&&!it.neu){e.preventDefault(); var r=splitRx(t.value); t.value=it.name+" "+(r.sets?r.sets+"x"+r.target+(r.u||""):""); acClose(t)} return}
+      if(e.key==="Enter"){e.preventDefault(); var pk=open&&ac.i>=0?ac.list[ac.i]:null; return doAdd(t,pk&&!pk.neu?pk.name:null)}
+      if(e.key==="Escape"&&open){e.preventDefault(); e.stopPropagation(); return acClose(t)}
+    }
+    if(e.key!=="Escape"||!inBuilder()||!$("confirm").hidden||M.panel) return;
+    if(st.edit){grab(); var f=find(st.edit); if(f) f.e.unset=false; st.edit=null; M.render(); e.stopPropagation(); return}
+    if(st.day!=null){closeDay(); e.stopPropagation()}
+  },true);
+  /* typed text is saved before any other click; empty space outside the open workout closes it */
+  document.addEventListener("click",function(e){var t=e.target; if(!inBuilder()||!document.contains(t)||t.closest(".wb-ac")) return;
+    var acts=!!t.closest("[data-act]")&&!t.closest("select,input,textarea,label");
+    var added=flushPending(t);
+    if(st.day!=null&&t.closest(".wb-root")&&!t.closest(".wb-open,[data-act],input,select,textarea,label,a,.wb-grip")){grab(); st.day=null; st.edit=null; st.sel={}; st.menu=null; M.render(); return}
+    if(added&&!acts){var fid=t.id; grab(); M.render(); focusId(fid)}
+  },true);
+
+  /* ---------- custom movement details ---------- */
+  var MEAS=[["reps","Reps"],["s","Time"],["yd","Distance"],["cal","Calories"]];
+  function mvDef(){return DB.EX.filter(function(x){return x.id===st.mv})[0]}
+  A.wmvopen=function(id){grab(); st.mv=id; M.openPanel("wmv")};
+  M.panels.wmv=function(){var x=mvDef(); if(!x) return "";
+    return '<div class="sph"><div><h3>'+esc(x.name)+'</h3><div class="m">'+(x.fresh?"New movement":"Custom movement")+' in your gym&apos;s library. Every coach can use it. All fields are optional.</div></div>'+M.px+'</div><div class="spb"><div class="field"><label for="wmvVid">Demo video link</label><input id="wmvVid" type="url" inputmode="url" placeholder="https://" value="'+esc(x.videoUrl||"")+'"><div class="errmsg" id="wmvErr" hidden></div></div><div class="field"><label for="wmvNotes">Coaching notes</label><textarea id="wmvNotes" rows="5" placeholder="Cues, setup, common mistakes">'+esc(x.cues||"")+'</textarea></div><div class="field"><label for="wmvMeas">Default measure</label><select id="wmvMeas">'+MEAS.map(function(m){return '<option value="'+m[0]+'"'+(x.unit===m[0]?" selected":"")+'>'+m[1]+'</option>'}).join("")+'</select></div></div><div class="spf"><button class="btn pri" data-act="wmvsave">Save</button><button class="btn" data-act="wpclose">Cancel</button></div>'};
+  A.wmvsave=function(){var x=mvDef(); if(!x) return M.closePanel(); var v=$("wmvVid").value.trim(); if(v&&!/^https?:\/\/\S+$/i.test(v)){var er=$("wmvErr"); er.textContent="Use a full link that starts with https://"; er.hidden=false; return}
+    x.videoUrl=v; x.video=!!v; x.cues=$("wmvNotes").value.trim(); x.unit=$("wmvMeas").value; x.fresh=false; x.updated=TODAY; M.closePanel(); M.render(); M.toast(x.name+" saved to your library.")};
+  A.wpclose=function(){M.closePanel()};
+
+  /* ---------- paste a workout ---------- */
+  var PASTE_EX="Bench press\n3x10\n\nShoulder Circuit 3x12 - 45s Rest\nDumbbell shoulder press\nLateral raise\nRear delt fly\n\nPlank 3x30s";
+  A.wpaste=function(){grab(); st.paste={di:st.day}; M.openPanel("wpaste")};
+  M.panels.wpaste=function(){var d=st.paste&&cur()&&wk().days[st.paste.di];
+    return '<div class="sph"><div><h3>Paste workout</h3><div class="m">Adds to '+esc(d?d.name:"this workout")+'.</div></div>'+M.px+'</div><div class="spb"><div class="field"><label for="wpText">Workout</label><textarea id="wpText" rows="14" placeholder="'+esc(PASTE_EX).replace(/\n/g,"&#10;")+'"></textarea><div class="errmsg" id="wpErr" hidden></div></div><div class="m wb-help"><p>One exercise per line, with sets on the same line or the next: <b>Bench press 3x10</b>. Use s, yd, m or cal for time, distance or calories.</p><p>A heading with sets or rounds starts a group, and the lines under it join it until a blank line: <b>Superset 3x15</b>, <b>Shoulder Circuit 3x12 - 45s Rest</b>, <b>EMOM 5 Rounds</b>, <b>Bike Intervals 6 Rounds - 90s</b>.</p><p>Names that are not in your library are added as custom movements.</p></div></div><div class="spf"><button class="btn pri" data-act="wpastego">Add to workout</button><button class="btn" data-act="wpclose">Cancel</button></div>'};
+  A.wpastego=function(){var d=st.paste&&wk().days[st.paste.di]; if(!d) return M.closePanel(); var txt=$("wpText").value, news=[], snap=JSON.stringify(d.items), items=parsePaste(txt,news);
+    if(!items.length){var er=$("wpErr"); er.textContent="Nothing to add yet. Put one exercise per line, like Bench press 3x10."; er.hidden=false; return}
+    Array.prototype.push.apply(d.items,items); st.day=st.paste.di; st.paste=null; M.closePanel(); M.render();
+    var n=items.reduce(function(a,it){return a+(it.g?it.items.length:1)},0);
+    M.toast("Added "+M.plural(n,"exercise")+(news.length?". New in your library: "+news.join(", "):"")+".",function(){d.items=JSON.parse(snap); M.render()})};
+
+  /* ---------- drag and drop ---------- */
+  var drag=null;
+  function clearOver(){Array.prototype.forEach.call(document.querySelectorAll(".wb-over"),function(n){n.classList.remove("wb-over")})}
+  function dropRef(t){ if(!drag||!t||!t.closest) return null; var k=drag.charAt(0), el;
+    if(k==="w"){el=t.closest(".wb-col"); return el&&el.dataset.drop&&el.dataset.drop!==drag?{el:el,ref:el.dataset.drop}:null}
+    el=t.closest("[data-drop]"); if(!el) return null; var ref=el.dataset.drop;
+    if(k==="g"&&ref.charAt(0)==="e"){var gg=el.closest(".wb-group"); if(gg){el=gg; ref=gg.dataset.drop}}
+    if(ref===drag||(k==="g"&&el.closest('[data-drop="'+drag+'"]'))) return null; return {el:el,ref:ref}}
+  function locate(w,u){var r=null; w.days.forEach(function(d,di){ if(d) d.items.forEach(function(it,i){ if(it.uid===u) r={list:d.items,i:i,e:it,di:di}; if(it.g) it.items.forEach(function(x,j){ if(x.uid===u) r={list:it.items,i:j,e:x,g:it,di:di}})})}); return r}
+  function doDrop(src,ref){grab(); flushPending();
+    var p=cur(), wi=st.week, w=p.weeks[wi], snap=JSON.stringify(w), rot=layout(p)==="rotation", k=src.charAt(0), sid=src.slice(2), tk=ref.charAt(0), tid=ref.slice(2), msg, o, a, b, tmp;
+    if(k==="w"){a=+sid; var nm=w.days[a].name; o=order(w);
+      if(tk==="r"){b=+tid; w.days[b]=w.days[a]; w.days[a]=null; w.rot=o.map(function(i){return i===a?b:i}); if(st.day===a) st.day=b; msg="Moved "+nm+" to "+DAYS[b]+"."}
+      else if(tk==="w"){b=+tid;
+        if(rot){o=o.filter(function(i){return i!==a}); o.splice(o.indexOf(b),0,a); w.rot=o; msg="Moved "+nm+" in the rotation."}
+        else {tmp=w.days[a]; w.days[a]=w.days[b]; w.days[b]=tmp; w.rot=o.map(function(i){return i===a?b:(i===b?a:i)}); if(st.day===a) st.day=b; else if(st.day===b) st.day=a; msg="Swapped "+DAYS[a]+" and "+DAYS[b]+"."}}
+      else if(tk==="n"){w.rot=o.filter(function(i){return i!==a}).concat([a]); msg="Moved "+nm+" to the end of the rotation."}
+      else return;
+    } else {
+      var f=locate(w,sid); if(!f) return; var item=f.e, fromG=f.g, list, idx, destG=null, ddi, t;
+      f.list.splice(f.i,1);
+      if(tk==="e"){t=locate(w,tid); if(!t){w=JSON.parse(snap); p.weeks[wi]=w; return M.render()} ddi=t.di; if(k==="g"&&t.g){list=w.days[t.di].items; idx=list.indexOf(t.g)} else {list=t.list; idx=t.i; destG=t.g||null}}
+      else if(tk==="g"){t=locate(w,tid); if(!t){w=JSON.parse(snap); p.weeks[wi]=w; return M.render()} ddi=t.di; if(k==="e"){list=t.e.items; idx=list.length; destG=t.e} else {list=t.list; idx=t.i}}
+      else if(tk==="w"){ddi=+tid; list=w.days[ddi].items; idx=list.length}
+      else {ddi=tk==="r"?+tid:freeDay(w); if(ddi<0){w=JSON.parse(snap); p.weeks[wi]=w; M.render(); return M.toast("A week holds up to 7 workouts.")} list=newDay(w,ddi).items; idx=0}
+      if(k==="e"){ if(fromG&&!destG){item.sets=fromG.rounds} else if(!fromG&&destG){item.sets=1}}
+      list.splice(idx,0,item);
+      if(fromG&&!fromG.items.length){var gl=locate(w,fromG.uid); if(gl) gl.list.splice(gl.i,1)}
+      var where=destG?(destG.name||destG.kind):w.days[ddi].name;
+      msg="Moved "+(item.g?(item.name||item.kind):item.name)+(destG&&destG!==fromG?" into "+where:(ddi!==f.di||fromG!==destG?" to "+where:""))+".";
+    }
+    M.render(); M.toast(msg,function(){p.weeks[wi]=JSON.parse(snap); if(st.day!=null&&!p.weeks[st.week].days[st.day]) st.day=null; st.edit=null; M.render()})}
+  document.addEventListener("dragstart",function(e){var g=e.target.closest&&e.target.closest(".wb-grip"); if(!g) return; drag=g.dataset.drag; e.dataTransfer.effectAllowed="move"; try{e.dataTransfer.setData("text/plain",drag)}catch(x){} var row=g.closest(".wb-ex,.wb-group,.wb-col"); if(row){ if(e.dataTransfer.setDragImage) e.dataTransfer.setDragImage(row,14,14); row.classList.add("wb-dragging")}});
+  document.addEventListener("dragend",function(){drag=null; clearOver(); Array.prototype.forEach.call(document.querySelectorAll(".wb-dragging"),function(n){n.classList.remove("wb-dragging")})});
+  document.addEventListener("dragover",function(e){ if(!drag) return; var d=dropRef(e.target); if(!d) return clearOver(); e.preventDefault(); e.dataTransfer.dropEffect="move"; if(!d.el.classList.contains("wb-over")){clearOver(); d.el.classList.add("wb-over")}});
+  document.addEventListener("drop",function(e){ if(!drag) return; var d=dropRef(e.target); if(!d) return; e.preventDefault(); var s=drag; drag=null; clearOver(); doDrop(s,d.ref)});
 })();
