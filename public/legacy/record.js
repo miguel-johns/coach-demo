@@ -50,6 +50,8 @@
   function notes(p){return p.thread.filter(function(i){return i.k==="note"}).slice().reverse()}
   function dupInfo(p){var d=M.dupOf(p.id); return d?{d:d,other:M.person(d.keep===p.id?d.drop:d.keep)}:null}
 
+  // Contact "needs attention" banners are hidden for now; set to true to bring them back.
+  var SHOW_ALERTS=false;
   function alerts(p){
     var out=[], du=dupInfo(p);
     if(du) out.push({text:"Possible duplicate of "+du.other.name+".", btns:[["panel","dup","Review and merge"]]});
@@ -139,7 +141,7 @@
      +'<div class="cell"><div class="k">Credits</div>'+(credits.length?'<div class="v">'+credits.reduce(function(a,c){return a+c.open},0)+' left to book</div><div class="s">'+credits.map(function(c){return c.service+" "+c.open}).join(", ")+'</div>':'<div class="v">'+(p.plans.length?"Unlimited":"No active package")+'</div><div class="s">'+(p.plans.length?"":"Nothing to draw from")+'</div>')+'</div>'
      +'<div class="cell '+(due?"warn":"")+'"><div class="k">Money</div><div class="v">'+(due?fm(due)+" due":(p.tx.length||p.plans.length?"Nothing due":"No purchases"))+'</div><div class="s">'+(due?"At the next session":(nc?ncLabel:(p.card?p.card:"No card on file")))+'</div></div>'
      +'<div class="cell '+(missing?"warn":(p.docs.length?"ok":""))+'"><div class="k">Documents</div><div class="v">'+(missing?missing+" missing":(p.docs.length?"All signed":"Not yet"))+'</div><div class="s">'+(p.docs.length?plural(p.docs.length,"document"):"Waiver sends at first booking")+'</div></div></section>';
-    if(al.length) h+='<section class="alerts" aria-label="Needs attention">'+al.map(function(a){return '<div class="alert"><span>'+esc(a.text)+'</span><span class="acts">'+a.btns.map(function(b){return '<button class="btn sm" data-act="'+b[0]+'" data-id="'+b[1]+'">'+b[2]+'</button>'}).join("")+'</span></div>'}).join("")+'</section>';
+    if(SHOW_ALERTS && al.length) h+='<section class="alerts" aria-label="Needs attention">'+al.map(function(a){return '<div class="alert"><span>'+esc(a.text)+'</span><span class="acts">'+a.btns.map(function(b){return '<button class="btn sm" data-act="'+b[0]+'" data-id="'+b[1]+'">'+b[2]+'</button>'}).join("")+'</span></div>'}).join("")+'</section>';
     h+='<div class="grid"><div class="col">';
     h+='<section class="card"><div class="ch"><h3>Sessions</h3><div class="seg"><button data-act="rview" data-id="up" aria-pressed="'+(st.view==="up")+'">Upcoming '+p.appts.length+'</button><button data-act="rview" data-id="past" aria-pressed="'+(st.view==="past")+'">Past '+p.visits.length+'</button></div></div>';
     if(st.view==="up"){
