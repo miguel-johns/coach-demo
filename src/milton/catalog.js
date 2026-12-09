@@ -191,6 +191,20 @@ export const TOOLS = [
     }),
   },
   {
+    name: 'contacts.update_details',
+    tier: 'write',
+    label: 'Updated contact details',
+    description: "Change one person's details card: phone, email, birthday and emergency contact. Leave a field out to keep it. Pass an empty string to clear it. Nothing is charged or sent. Customer since is automatic and cannot be set.",
+    input: z.object({
+      contact_id: contactId,
+      phone: z.string().optional(),
+      email: z.string().optional(),
+      birthday: z.string().optional().describe('For example "Mar 14, 1988"'),
+      emergency_contact_name: z.string().optional(),
+      emergency_contact_phone: z.string().optional(),
+    }),
+  },
+  {
     name: 'contacts.add_note',
     tier: 'write',
     label: 'Added a note',

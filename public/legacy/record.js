@@ -48,6 +48,26 @@
   function whenLine(pl){if(pl.state==="Paused") return "Paused until "+fd(pl.next)+". Reason: "+String(pl.reason||"not given").toLowerCase(); if(pl.state==="Trial") return "Trial ends "+fd(pl.next); if(pl.failed) return "Renewal failed "+fd(pl.failed)+". Next try "+fd(pl.next); return pl.next?(pl.first?"First charge ":"Renews ")+fd(pl.next):pl.when}
   function nextCharge(p){var c=p.plans.filter(function(x){return x.next}).sort(function(a,b){return a.next<b.next?-1:1})[0]; return c?{pl:c,text:fd(c.next)+", "+fm(c.amt)}:null}
   function notes(p){return p.thread.filter(function(i){return i.k==="note"}).slice().reverse()}
+  /* Customer since is automatic: only someone who has actually paid is a customer. */
+  function customerSince(p){return p.tx&&p.tx.length?(p.since||p.tx[p.tx.length-1][0]):null}
+  function detail(p,k){var d=(p.details||[]).filter(function(x){return x[0]===k})[0]; return d&&d[1]?d[1]:""}
+  function setDetail(p,k,v){if(!p.details) p.details=[]; var d=p.details.filter(function(x){return x[0]===k})[0]; if(d) d[1]=v||null; else p.details.push([k,v||null])}
+  function detailVals(p){var ec=detail(p,"Emergency contact"), i=ec.lastIndexOf(", "), ph=i>=0&&/\d/.test(ec.slice(i+2));
+    return {phone:p.phone||"",email:p.email||"",birthday:detail(p,"Birthday"),ecName:ph?ec.slice(0,i):ec,ecPhone:ph?ec.slice(i+2):""}}
+  var DETAIL_LABELS={phone:"phone",email:"email",birthday:"birthday",ecName:"emergency contact name",ecPhone:"emergency contact phone"};
+  /* The one function the Edit details panel and the Milton tool both call. Saves contact details only; nothing is charged or sent. */
+  M.recordOps={
+    details:function(id){return detailVals(M.person(id))},
+    saveDetails:function(id,vals){
+      var p=M.person(id); if(!p) throw new Error("No contact with that id.");
+      var before=detailVals(p), next={}, changed=[];
+      Object.keys(DETAIL_LABELS).forEach(function(k){next[k]=vals[k]==null?before[k]:String(vals[k]).trim(); if(next[k]!==before[k]) changed.push(DETAIL_LABELS[k])});
+      if(next.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next.email)) throw new Error("That email does not look right.");
+      var apply=function(v){p.phone=v.phone; p.email=v.email; setDetail(p,"Birthday",v.birthday); setDetail(p,"Emergency contact",[v.ecName,v.ecPhone].filter(Boolean).join(", "))};
+      if(changed.length) apply(next);
+      return {changed:changed,undo:function(){apply(before)}};
+    }
+  };
   function dupInfo(p){var d=M.dupOf(p.id); return d?{d:d,other:M.person(d.keep===p.id?d.drop:d.keep)}:null}
 
   // Contact "needs attention" banners are hidden for now; set to true to bring them back.
@@ -181,15 +201,14 @@
       if(p.tx.length>4) h+='<div style="margin-top:8px"><button class="link" data-act="alltx">'+(st.allTx?"Show fewer":"Show all "+p.tx.length)+'</button></div>';
     } else h+='<div class="empty"><span>No payments yet.</span></div>';
     h+='</section>'+M.docs.recordHTML(p)+notesHTML(p)+coachHTML(p)+'</div><div class="col">';
-    h+='<section class="card"><div class="ch"><h3>Details</h3><button class="link" data-act="later" data-id="Editing details">Edit</button></div><dl>'
+    var dv=detailVals(p), addLink=function(f,label){return '<button class="link" data-act="panel" data-id="details:'+f+'">'+label+'</button>'}, since=customerSince(p);
+    h+='<section class="card"><div class="ch"><h3>Details</h3><button class="link" data-act="panel" data-id="details">Edit</button></div><dl>'
+      +'<div><dt>Phone</dt><dd>'+(p.phone?'<button class="link" style="font-size:15px" data-act="copy" data-id="'+esc(p.phone)+'" title="Copy phone">'+esc(p.phone)+'</button>':addLink("phone","Add phone"))+'</dd></div>'
+      +'<div><dt>Email</dt><dd>'+(p.email?'<button class="link" style="font-size:15px" data-act="copy" data-id="'+esc(p.email)+'" title="Copy email">'+esc(p.email)+'</button>':addLink("email","Add email"))+'</dd></div>'
       +'<div><dt><label for="coachSel">Coach</label></dt><dd><select class="fld coachsel" id="coachSel" data-id="'+p.id+'"><option value="">None</option>'+M.coachOpts(p.coach)+'</select></dd></div>'
-      +'<div><dt>Customer since</dt><dd>'+(p.since||"Not a customer yet")+'</dd></div><div><dt>Household</dt><dd>'+(hh?esc(hh.name):"None")+'</dd></div>'
-      +p.details.map(function(d){return '<div><dt>'+d[0]+'</dt><dd>'+(d[1]?esc(d[1]):'<button class="link" data-act="later" data-id="Adding a '+d[0].toLowerCase()+'">Add '+d[0].toLowerCase()+'</button>')+'</dd></div>'}).join("")+'</dl></section>';
-    h+='<section class="card"><div class="ch"><h3>Reach</h3></div><dl>'
-      +'<div><dt>Phone</dt><dd>'+(p.phone?'<button class="link" style="font-size:15px" data-act="copy" data-id="'+p.phone+'" title="Copy phone">'+p.phone+'</button>':"None yet")+'</dd></div>'
-      +'<div><dt>Email</dt><dd>'+(p.email?'<button class="link" style="font-size:15px" data-act="copy" data-id="'+p.email+'" title="Copy email">'+p.email+'</button>':"None yet")+'</dd></div>'
-      +'<div><dt>Texts</dt><dd>'+(p.textOk?'<span class="chip ok">Allowed</span>':'<span class="chip warn">Opted out</span>')+'</dd></div>'
-      +'<div><dt>Calls</dt><dd>From the gym number. Recorded with a notice.</dd></div><div><dt>Usually replies by</dt><dd>'+p.replies+'</dd></div><div><dt>Conversation owner</dt><dd>'+(p.owner||"Unassigned")+'</dd></div></dl></section>';
+      +'<div><dt>Customer since</dt><dd>'+(since?esc(since):"Not a customer yet")+'</dd></div>'
+      +'<div><dt>Birthday</dt><dd>'+(dv.birthday?esc(dv.birthday):addLink("birthday","Add birthday"))+'</dd></div>'
+      +'<div><dt>Emergency contact</dt><dd>'+(dv.ecName||dv.ecPhone?esc([dv.ecName,dv.ecPhone].filter(Boolean).join(", ")):addLink("ecName","Add emergency contact"))+'</dd></div></dl></section>';
     h+='<section class="card"><div class="ch"><h3>Household</h3>'+(hh?'<div class="acts"><button class="link" data-act="panel" data-id="hh">Add a person</button><button class="link" data-act="panel" data-id="hhedit">Edit</button></div>':"")+'</div>';
     if(hh){
       var payer=hh.members.filter(function(x){return x.pays})[0], payerRec=payer&&M.person(payer.id);
@@ -273,6 +292,14 @@
       +(p.card?'<div class="m">Charges '+p.card+' on that date.</div>':'<div class="warnbox">No card on file. Add one before starting.<div style="margin-top:8px"><button class="btn sm" data-act="panel" data-id="card">Add card</button></div></div>')
       +'<div class="warnbox">The package starts today. Sessions can be used before the first charge.</div><div class="m">Nothing is charged today. If the charge fails, it follows your failed renewal setting.</div></div><div class="spf"><button class="btn pri" data-act="startlater">Start package</button><button class="btn" data-act="pclose">Cancel</button></div>';
   };
+  M.panels.details=function(pn){
+    var p=P(), v=detailVals(p), focus=pn.arg||"phone";
+    var f=function(k,label,type,ac,ph){return '<div class="field"><label for="dt_'+k+'">'+label+'</label><input id="dt_'+k+'" type="'+type+'" autocomplete="'+ac+'" value="'+esc(v[k])+'"'+(ph?' placeholder="'+esc(ph)+'"':"")+(k===focus?" autofocus":"")+'></div>'};
+    return '<div class="sph"><div><h3>Edit details</h3><div class="m">'+esc(p.name)+'</div></div>'+M.px+'</div><form class="spb" id="detailsForm">'
+      +f("phone","Phone","tel","off")+f("email","Email","email","off")+f("birthday","Birthday","text","off","Mar 14, 1988")
+      +'<div class="ccgrid" style="grid-template-columns:1fr 1fr">'+f("ecName","Emergency contact name","text","off")+f("ecPhone","Emergency contact phone","tel","off")+'</div>'
+      +'<div class="errmsg" id="dtErr" role="alert" hidden></div></form><div class="spf"><button class="btn pri" data-act="savedetails">Save changes</button><button class="btn" data-act="pclose">Cancel</button></div>';
+  };
   M.panels.name=function(){var p=P(); return '<div class="sph"><div><h3>Add name</h3><div class="m">'+p.phone+'</div></div>'+M.px+'</div><form class="spb" id="nameForm"><div class="field"><label for="fn">First name</label><input id="fn" type="text" autocomplete="off" autofocus><div class="errmsg" id="fnErr" hidden>Enter a first name to save.</div></div><div class="field"><label for="ln">Last name</label><input id="ln" type="text" autocomplete="off"></div></form><div class="spf"><button class="btn pri" data-act="savename">Save name</button><button class="btn" data-act="pclose">Cancel</button></div>'};
 
   function ev(p,body){p.thread.push({k:"event",day:"Today",t:"just now",body:body})}
@@ -325,6 +352,15 @@
     ev(p,M.you().name+" started "+c.name+". First charge set for "+fd(dt)+"."); done(c.name+" started. First charge "+fd(dt)+".");
   };
   A.chargenow=function(id){var p=P(), pl=plan(id); st.cc=null; p.tx.unshift(["Nov 20",pl.name,p.card||"Cash",fm(pl.amt)]); pl.first=false; if(pl.dates) pl.next="2026-12-20"; else {pl.next=null; pl.when="Bought Nov 20"} ev(p,M.you().name+" charged "+fm(pl.amt)+" for "+pl.name+" ahead of the scheduled date."); done("Charged "+fm(pl.amt)+" to "+(p.card||"cash")+".")};
+  A.savedetails=function(){
+    var p=P(), vals={}, r;
+    Object.keys(DETAIL_LABELS).forEach(function(k){vals[k]=$("dt_"+k).value});
+    try{r=M.recordOps.saveDetails(p.id,vals)}catch(e){var er=$("dtErr"); er.textContent=e.message; er.hidden=false; $("dt_email").focus(); return}
+    M.panel=null; M.renderPanel();
+    if(!r.changed.length) return done("No details changed.");
+    M.render(); M.toast("Details saved.",function(){r.undo(); M.render()});
+  };
+  M.submits.detailsForm=function(){A.savedetails()};
   A.savename=function(){
     var p=P(), f=$("fn").value.trim(), l=$("ln").value.trim();
     if(!f){$("fnErr").hidden=false; $("fn").focus(); return}

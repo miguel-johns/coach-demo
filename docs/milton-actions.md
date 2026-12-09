@@ -30,6 +30,7 @@ Navigation, filters, tabs, copy and close buttons are not listed.
 |---|---|
 | Add contact | contacts.create |
 | Edit / Save status / Move to stage | contacts.update |
+| Details card: Edit, Add phone / email / birthday / emergency contact, Save changes | contacts.update_details |
 | Note / Add a note for the next coach | contacts.add_note |
 | Import contacts | contacts.import |
 | Merge duplicates / Not the same person | `contacts.list_duplicates`, `contacts.merge` (confirm); Not the same person missing |

@@ -166,6 +166,21 @@ export const write = {
     }
   },
 
+  /* Same function the Contact Record's Edit details panel calls (public/legacy/record.js). */
+  'contacts.update_details'({ contact_id, phone, email, birthday, emergency_contact_name, emergency_contact_phone }) {
+    const p = person(contact_id)
+    const r = shell().recordOps.saveDetails(contact_id, {
+      phone, email, birthday, ecName: emergency_contact_name, ecPhone: emergency_contact_phone,
+    })
+    if (!r.changed.length) throw new Error('Nothing to change.')
+    return {
+      result: { contact_id, changed: r.changed },
+      summary: `Changed ${p.name}'s ${r.changed.join(', ')}`,
+      show: contactShow(contact_id),
+      undo: r.undo,
+    }
+  },
+
   'contacts.add_note'({ contact_id, note }) {
     const p = person(contact_id)
     const entry = { k: 'note', day: 'Today', t: nowLabel(), body: note, by: 'Milton' }

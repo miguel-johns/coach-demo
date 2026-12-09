@@ -1,7 +1,7 @@
 ---
 name: crm
 description: Contacts, leads and the pipeline, duplicates, workflows and automations.
-tools: contacts.search, contacts.get, leads.list, leads.get, workflows.list, workflows.list_templates, contacts.create, contacts.update, contacts.add_note, contacts.import, workflows.create_draft, workflows.turn_on, ui.open
+tools: contacts.search, contacts.get, leads.list, leads.get, workflows.list, workflows.list_templates, contacts.create, contacts.update, contacts.update_details, contacts.add_note, contacts.import, workflows.create_draft, workflows.turn_on, ui.open
 ---
 # CRM
 
@@ -18,3 +18,4 @@ Use this for people the gym knows, leads in the pipeline, and workflows.
 
 ## Rules
 - Changing a contact, moving a lead or turning a workflow on needs the owner to confirm.
+- Phone, email, birthday and emergency contact go through contacts.update_details. Only send the fields that change. Customer since is set by the first payment; never set it.
