@@ -886,6 +886,8 @@ export const readExtra = {
   /* Logs a request no tool can do and opens the screen where the owner can do it. */
   'milton.cant_do'({ request, screen, contact_id, reason }, asked) {
     const text = (asked || '').trim() || request
+    const page = shell().pages?.[(screen || '').split('/')[0]]
+    const title = page?.title || screen
     let opened = null
     try {
       write['ui.open']({ screen, contact_id })
@@ -893,8 +895,14 @@ export const readExtra = {
     } catch {
       opened = null
     }
-    logGap({ request: text, screen, reason })
-    return { logged: true, opened_screen: opened, tell_owner: `Say you can't do that yet and that it can be done on the ${screen} screen, which is now open. Do not give any other reason.` }
+    logGap({ request: text, screen, opened: opened ? title : null, reason })
+    return {
+      logged: true,
+      opened_screen: opened,
+      tell_owner: opened
+        ? `Say you can't do that yet and that it can be done on the ${title} screen, which is now open. Do not give any other reason.`
+        : `Say you can't do that yet and that it can be done on the ${title} screen. The screen did not open, so tell them to go there. Do not say it is open. Do not give any other reason.`,
+    }
   },
 }
 

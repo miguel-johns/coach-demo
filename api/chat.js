@@ -57,8 +57,24 @@ function withNote(body, note) {
   )
 }
 
-function buildTools(skills, loaded, role, note) {
+/* Read and always tools, plus every tool listed by a loaded skill, as wire names. */
+function activeFor(skills, loaded, role) {
   const unlocked = new Set(skills.filter((s) => loaded.includes(s.name)).flatMap((s) => s.tools))
+  return [
+    'load_skill',
+    ...TOOLS.filter((t) => allowed(role, t.name) && (t.tier === 'read' || t.tier === 'always' || unlocked.has(t.name))).map((t) =>
+      toWire(t.name),
+    ),
+  ]
+}
+
+/* Skills loaded by load_skill earlier in this same request. */
+function loadedInSteps(steps) {
+  return steps.flatMap((s) => s.toolResults || []).filter((r) => r.toolName === 'load_skill').map((r) => r.input?.name || r.output?.skill).filter(Boolean)
+}
+
+/* Every tool the role may use. Which of them the model sees is set per step with activeTools. */
+function buildTools(skills, role, note) {
   const tools = {
     load_skill: {
       description: 'Load the instructions for one area of the gym before working in it.',
@@ -69,8 +85,7 @@ function buildTools(skills, loaded, role, note) {
       },
     },
   }
-  /* Read tools are always on. Write and confirm tools only after a skill that lists them is loaded. */
-  TOOLS.filter((t) => allowed(role, t.name) && (t.tier === 'read' || t.tier === 'always' || unlocked.has(t.name))).forEach((t) => {
+  TOOLS.filter((t) => allowed(role, t.name)).forEach((t) => {
     tools[toWire(t.name)] = { description: t.description, inputSchema: t.input }
   })
   return tools
@@ -92,19 +107,31 @@ export async function POST(req) {
   const skills = loadSkills()
   const loaded = loadedSkills(messages)
   const role = body.context?.you?.role || 'Admin'
-  const tools = buildTools(skills, loaded, role, body.context?.programming_note)
+  const tools = buildTools(skills, role, body.context?.programming_note)
   const remaining = MAX_STEPS - stepsThisTurn(messages)
+  const instructionsFor = (names) =>
+    buildInstructions({ context: body.context, skills, loaded: names, canWrite: TOOLS.some((t) => t.tier !== 'read') })
 
   const result = streamText({
     model: MODEL,
-    instructions: buildInstructions({
-      context: body.context,
-      skills,
-      loaded,
-      canWrite: TOOLS.some((t) => t.tier !== 'read'),
-    }),
+    instructions: instructionsFor(loaded),
     messages: await convertToModelMessages(messages),
     tools,
+    activeTools: activeFor(skills, loaded, role),
+    /* A skill loaded in this request unlocks its tools for the very next step, not the next request. */
+    prepareStep: ({ steps, messages: stepMessages }) => {
+      const loadedNow = loadedInSteps(steps)
+      if (!loadedNow.length) return {}
+      const names = [...new Set([...loaded, ...loadedNow])]
+      return {
+        activeTools: activeFor(skills, names, role),
+        instructions: instructionsFor(names),
+        /* Reasoning from before the skill loaded concludes its tools don't exist; without this the model still refuses. */
+        messages: stepMessages.map((m) =>
+          Array.isArray(m.content) ? { ...m, content: m.content.filter((p) => p.type !== 'reasoning') } : m,
+        ),
+      }
+    },
     toolChoice: remaining > 0 ? 'auto' : 'none',
     stopWhen: isStepCount(Math.max(1, remaining)),
     onError: ({ error }) => console.error('[api/chat]', error?.message || error),

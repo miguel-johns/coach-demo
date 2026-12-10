@@ -36,8 +36,8 @@ export function record({ asked, tool, summary, undo }) {
 let gaps = []
 export const getGaps = () => gaps
 
-export function logGap({ request, screen, reason }) {
-  gaps = [{ id: `gap${Date.now()}${Math.floor(Math.random() * 1000)}`, at: clock(), request, screen, reason }, ...gaps]
+export function logGap({ request, screen, opened, reason }) {
+  gaps = [{ id: `gap${Date.now()}${Math.floor(Math.random() * 1000)}`, at: clock(), request, screen, opened, reason }, ...gaps]
   emit()
 }
 

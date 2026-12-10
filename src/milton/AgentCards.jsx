@@ -146,7 +146,7 @@ export function ActivityList({ onClose }) {
               <li key={g.id}>
                 <div className="mact-main">
                   <span className="mact-sum">{`"${g.request}"`}</span>
-                  <span className="mact-meta">{`${g.at} · Opened ${g.screen}`}</span>
+                  <span className="mact-meta">{`${g.at} · ${g.opened ? `Opened ${g.opened}` : 'no screen opened'}`}</span>
                 </div>
               </li>
             ))}
