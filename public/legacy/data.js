@@ -158,7 +158,17 @@ var DB = (function(){
       past:[["Semi-Private 2x per week","Sep 18, 2024 to Jun 30","Ended"]],
       tx:[["Jun 1","Semi-Private 2x per week","Visa ending 6120","$449.00"]],
       docs:[{name:"Liability waiver", status:"signed", when:"Signed Sep 18, 2024"}],
-      read:["Ava's membership ended on Jun 30. She moved away for the summer."]}
+      read:["Ava's membership ended on Jun 30. She moved away for the summer."]},
+    {id:"marcusb", name:"Marcus Bell", added:"2026-11-20", source:"Test client", tags:["Test"], since:"Nov 20", coach:"Andre Lewis", phone:"(316) 555-0101", email:"marcus.bell@example.com", replies:"Text"},
+    {id:"elenav", name:"Elena Vasquez", added:"2026-11-20", source:"Test client", tags:["Test"], since:"Nov 20", coach:"Tori Lane", phone:"(316) 555-0102", email:"elena.vasquez@example.com", replies:"Text"},
+    {id:"haroldj", name:"Harold Jennings", added:"2026-11-20", source:"Test client", tags:["Test"], since:"Nov 20", coach:"Renee Castillo", phone:"(316) 555-0103", email:"harold.jennings@example.com", replies:"Text"},
+    {id:"tashac", name:"Tasha Coleman", added:"2026-11-20", source:"Test client", tags:["Test"], since:"Nov 20", coach:"Tori Lane", phone:"(316) 555-0104", email:"tasha.coleman@example.com", replies:"Text"},
+    {id:"jordank", name:"Jordan Kim", added:"2026-11-20", source:"Test client", tags:["Test"], since:"Nov 20", coach:"Andre Lewis", phone:"(316) 555-0105", email:"jordan.kim@example.com", replies:"Text"},
+    {id:"reneed", name:"Renee Dubois", added:"2026-11-20", source:"Test client", tags:["Test"], since:"Nov 20", coach:"Tori Lane", phone:"(316) 555-0106", email:"renee.dubois@example.com", replies:"Text"},
+    {id:"samo", name:"Sam Okafor", added:"2026-11-20", source:"Test client", tags:["Test"], since:"Nov 20", coach:"Renee Castillo", phone:"(316) 555-0107", email:"sam.okafor@example.com", replies:"Text"},
+    {id:"anikas", name:"Anika Sharma", added:"2026-11-20", source:"Test client", tags:["Test"], since:"Nov 20", coach:"Andre Lewis", phone:"(316) 555-0108", email:"anika.sharma@example.com", replies:"Text"},
+    {id:"waltb", name:"Walt Brennan", added:"2026-11-20", source:"Test client", tags:["Test"], since:"Nov 20", coach:"Andre Lewis", phone:"(316) 555-0109", email:"walt.brennan@example.com", replies:"Text"},
+    {id:"bril", name:"Bri Lawson", added:"2026-11-20", source:"Test client", tags:["Test"], since:"Nov 20", coach:"Tori Lane", phone:"(316) 555-0110", email:"bri.lawson@example.com", replies:"Text"}
   ];
   var dups = [
     {id:"d1", keep:"devon", drop:"devon2", why:"Same first and last name"},
