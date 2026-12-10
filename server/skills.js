@@ -29,7 +29,7 @@ function parse(text) {
   return {
     name: meta.name,
     description: meta.description,
-    tools: (meta.tools || '').split(',').map((s) => s.trim()).filter(Boolean),
+    tools: (meta.tools || '').split(',').map((s) => s.trim()).filter((s) => s && s.toLowerCase() !== 'none'),
     body: m[2].trim(),
   }
 }

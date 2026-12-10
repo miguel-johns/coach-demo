@@ -37,6 +37,8 @@ function loadedSkills(messages) {
 
 /* Coaches get no payments, prices, promos or discounts, and cannot import or approve templates. */
 const COACH_BLOCKED = /^(payments\.|pos\.|packages\.|reports\.revenue$|schedule\.take_payment$|schedule\.renew_package$|templates\.)/
+/* The approved note fills the "This gym's programming" section of programming-rules. */
+const NOTE_SKILL = 'programming-rules'
 const NOTE_SLOT = "(Filled from the gym's uploaded and approved templates. Leave empty until then.)"
 
 function allowed(role, name) {
@@ -63,7 +65,7 @@ function buildTools(skills, loaded, role, note) {
       inputSchema: z.object({ name: z.enum(skills.map((s) => s.name)) }),
       execute: async ({ name }) => {
         const s = skills.find((x) => x.name === name)
-        return { skill: s.name, instructions: s.name === 'coaching' ? withNote(s.body, note) : s.body }
+        return { skill: s.name, instructions: s.name === NOTE_SKILL ? withNote(s.body, note) : s.body }
       },
     },
   }
