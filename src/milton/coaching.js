@@ -269,12 +269,13 @@ export const coachWrite = {
     if (o.client_id) {
       client(o.client_id)
       mustCoach(o.client_id)
-    } else if (!o.class_id) throw new Error('Pass client_id for an individual program or class_id for a class.')
+    }
     const restore = ops().capture([])
     const p = ops().createDraft({ ...o, coach: o.client_id ? M().person(o.client_id).coach || me().name : me().name })
-    const who = o.client_id ? M().person(o.client_id).name : o.class_id
-    return writeOut(restore, p.id, `Created draft "${p.name}" for ${who} (${p.weeks.length} weeks, not assigned)`, {
+    const who = o.client_id ? ` for ${M().person(o.client_id).name}` : o.class_id ? ` for ${o.class_id}` : ''
+    return writeOut(restore, p.id, `Created draft "${p.name}"${who} (${p.weeks.length} weeks, not assigned)`, {
       status: 'draft',
+      assigned_to: null,
       next: 'Write every week in one programs.save_program call.',
     })
   },
