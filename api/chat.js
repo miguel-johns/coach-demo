@@ -101,7 +101,11 @@ export async function POST(req) {
   } catch {
     return new Response('Bad request', { status: 400 })
   }
-  const messages = Array.isArray(body.messages) ? body.messages.slice(-MAX_MESSAGES) : []
+  /* A tool call that never got a result is dead; sent on, the provider rejects the whole conversation. */
+  const unfinished = (p) => (p.type?.startsWith('tool-') || p.type === 'dynamic-tool') && (p.state === 'input-streaming' || p.state === 'input-available')
+  const messages = (Array.isArray(body.messages) ? body.messages.slice(-MAX_MESSAGES) : []).map((m) =>
+    Array.isArray(m.parts) ? { ...m, parts: m.parts.filter((p) => !unfinished(p)) } : m,
+  )
   if (!messages.length) return new Response('No messages', { status: 400 })
 
   const skills = loadSkills()
