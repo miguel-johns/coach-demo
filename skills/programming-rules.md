@@ -89,7 +89,7 @@ Sets stay the same. Every rep is fast. If the bar slows down, the load is too he
 - Working sets start at 3 unless the gym's template or the coach says otherwise. Never start a block at 2.
 - Accessories start at 3 sets and stay at 3. Progress them with load or reps before adding sets.
 - Prehab and core work keep the same sets every week. Progress them with reps or time, not sets.
-- The same exercise gets the same RPE or percent in every workout of a week. Do not run one workout ahead of the others unless the plan says so.
+- When an exercise appears in more than one workout in a week (prehab, core, or a repeat the coach asked for), it gets the same RPE or percent in each.
 - If two weeks of a block come out identical in sets, reps and load, the build is wrong. The only exception is when the coach asked for repeated weeks.
 
 ## Target dates
@@ -120,6 +120,52 @@ Taper by what they compete in:
 - Clean, jerk, snatch and their variations follow the Power ranges in every block.
 - Prehab work (rotator cuff, band pull-aparts, face pulls, wrist work) is plain sets and reps with no percent load.
 
+## Session design
+
+Use these when the gym has no approved template and the coach has not named a split. The rules and checks in this section apply only to plans built from these defaults. A gym's approved template or a coach's request overrides them.
+
+**Split by days per week**
+
+| Days | Split |
+| --- | --- |
+| 1 | Full body |
+| 2 | Full body, Full body |
+| 3 | Full body x 3, each led by a different main lift |
+| 4 | Lower, Upper, Lower, Upper |
+| 5 | Lower, Upper push, Upper pull, Lower, Upper |
+| 6 | Lower, Upper push, Upper pull, then the same three again with different main lifts |
+| 7 | Do not build seven training days. Build six, make the seventh a recovery day, and tell the coach |
+
+**Each workout**
+
+- One main lift first, then accessories. Working exercises by session length, after the warm-up:
+    - 30 minutes: 1 main lift and 2 accessories.
+    - 45 minutes: 1 main lift and 3 accessories.
+    - 60 minutes: 1 main lift and 3 to 4 accessories.
+- The two lower days lead with different main lifts (a squat and a hinge). The two upper days lead with different main lifts (a horizontal and a vertical press or pull).
+
+**Across the week**
+
+- No working exercise appears in more than one workout, except prehab and core work. When a movement pattern repeats, use a different exercise for it.
+- Prehab and core work are exempt. The same prehab or core exercise may appear in up to two workouts a week, using the same library entry.
+- On 6 days, an accessory may appear once in each half of the week. Main lifts still differ.
+- Every major muscle group is trained at least twice a week when there are 3 or more days.
+- Push and pull working sets are within 2 sets of each other.
+- Lower body gets at least 40% of the week's working sets on 1 to 5 days, and at least 30% on 6 days, unless the coach's goal says otherwise.
+- In a muscle building block with 4 or more days, include direct work for biceps, triceps and side delts somewhere in the week.
+- Prehab work (face pulls, band pull-aparts, rotator cuff) appears as a working exercise at most twice a week.
+
+**Warm-ups**
+
+- A warm-up prepares the day's main lift: mobility or activation for the joints it uses, then a light version of that movement pattern.
+- A warm-up never repeats a working exercise from the same workout.
+
+**Checks**
+
+- Two workouts in a week that share a working exercise mean the plan is wrong. The exceptions are prehab or core work, and on 6 days an accessory that appears once in each half of the week.
+- A prehab or core exercise in more than two workouts in a week means the plan is wrong.
+- A workout in which every exercise is also used elsewhere in the week means the plan is wrong. A repeated prehab or core exercise in an otherwise new workout is fine.
+
 ## When numbers are missing
 
 - No tested or recent max for a lift: prescribe by RPE, not pounds. Use the RPE column of the week table for the block's phase. Never go above 9.5. Save the RPE for each week on each exercise.
@@ -134,6 +180,10 @@ A class program is one shared program for everyone on the class roster. Prescrib
 ## Recovery days
 
 Build recovery days from the muscles trained in the sessions next to them: soft tissue work and mobility for those areas. Do not use one generic recovery session for every day.
+
+- Add a recovery day only when the coach asks for one, or as the seventh day of a 7-day week (see Session design).
+- In a Set days layout, place it the day after a lower day.
+- In a Rotation layout, a recovery day is not a slot. Offer it as an extra workout the client can do between sessions.
 
 ## This gym's programming
 

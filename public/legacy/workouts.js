@@ -274,7 +274,14 @@
   function emptyWeeks(p){return p.weeks.map(function(ws,i){return ws.length?0:i+1}).filter(Boolean)}
   function weekList(a){return a.length===1?"Week "+a[0]:"Weeks "+a.slice(0,-1).join(", ")+" and "+a[a.length-1]}
   function statLine(t){return pl(t.n,"exercise")+' · '+pl(t.sets,"working set")+(t.warm?' · warm-up '+pl(t.warm,"round"):"")}
-  function counts(p){return {weeks:p.weeks.length,workouts_per_week:p.weeks.map(function(ws){return ws.length}),working_sets_per_week:p.weeks.map(weekSets),weeks_without_workouts:emptyWeeks(p)}}
+  function exSig(e){return [e.n,e.per?e.per.map(function(x){return [x.t,x.l==null?null:x.l]}):[e.sets,e.target],e.unit,e.side||false,e.load||null,e.lv==null?null:e.lv]}
+  function weekSig(ws){return JSON.stringify(ws.map(function(w){return w.items.map(function(it){return it.t==="ex"?exSig(it):[it.k,it.rounds,it.c.map(exSig)]})}))}
+  function identicalWeeks(p){var by={},order=[]; p.weeks.forEach(function(ws,i){ if(!ws.length) return; var s=weekSig(ws); if(!by[s]){by[s]=[];order.push(s)} by[s].push(i+1)});
+    return order.map(function(s){return by[s]}).filter(function(g){return g.length>1})}
+  function counts(p){return {weeks:p.weeks.length,workouts_per_week:p.weeks.map(function(ws){return ws.length}),working_sets_per_week:p.weeks.map(weekSets),weeks_without_workouts:emptyWeeks(p),identical_weeks:identicalWeeks(p)}}
+  function slotIdx(s){ if(typeof s==="number"||/^\d+$/.test(String(s).trim())) return +s-1;
+    var c=String(s||"").trim().toUpperCase(); if(/^[A-G]$/.test(c)) return c.charCodeAt(0)-65;
+    throw new Error('Slot "'+s+'" is not valid. Use a letter A to G or a number 1 to 7.')}
   function compactHTML(w,wi,dayLabel){
     var t=tally(w), rows=w.items.map(function(it){
       if(it.t==="ex") return '<div class="wb-cr"><span>'+esc(it.n)+'</span><i>'+esc(sum(it,false))+'</i></div>';
@@ -759,16 +766,17 @@
       if(bad.length) throw new Error("Each week needs "+want+" workouts, one per session. "+bad.join(", ")+". Nothing was saved.");
       var weeks=list.map(function(w){return apiWeek(w.workouts)});
       p.weeks=weeks; p.cur=Math.min(p.cur||0,weeks.length-1); p.dirty=true; syncAll(); return p},
-    saveWorkout:function(o){var p=mustProg(o.program_id), wk=+o.week-1, slot=+o.slot-1;
+    saveWorkout:function(o){var p=mustProg(o.program_id), wk=+o.week-1, slot=slotIdx(o.slot);
       if(!p.weeks[wk]) throw new Error("Week "+o.week+" is not in this program. It has "+p.weeks.length+".");
-      var ws=p.weeks[wk]; if(!(slot>=0&&slot<ws.length)) throw new Error("Week "+(wk+1)+" has "+pl(ws.length,"workout")+", so slot "+o.slot+" does not exist. Use programs.add_workout to add a workout.");
+      var ws=p.weeks[wk]; if(!(slot>=0&&slot<ws.length)) throw new Error("Week "+(wk+1)+" has "+pl(ws.length,"workout")+(ws.length?" (A to "+letter(ws.length-1)+")":"")+", so slot "+o.slot+" does not exist. Use programs.add_workout to add a workout.");
       var w=apiW(o.workout,slot); if(w.day==null) w.day=ws[slot].day;
-      ws[slot]=w; ws.sort(byDay); p.dirty=true; syncAll(); return {program:p,week:wk+1,slot:ws.indexOf(w)+1,workout:w}},
+      ws[slot]=w; ws.sort(byDay); p.dirty=true; syncAll(); return {program:p,week:wk+1,slot:letter(ws.indexOf(w)),workout:w}},
     addWorkout:function(o){var p=mustProg(o.program_id), wk=+o.week-1;
       if(!p.weeks[wk]) throw new Error("Week "+o.week+" is not in this program. It has "+p.weeks.length+".");
       var ws=p.weeks[wk]; if(ws.length>=7) throw new Error("Week "+(wk+1)+" already has 7 workouts.");
+      if(o.slot!=null&&o.slot!==""&&slotIdx(o.slot)!==ws.length) throw new Error("Week "+(wk+1)+" has "+pl(ws.length,"workout")+", so the new workout is slot "+letter(ws.length)+". To change slot "+o.slot+", use programs.save_workout.");
       var w=apiW(o.workout,ws.length); if(w.day==null) w.day=freeDay(ws);
-      ws.push(w); ws.sort(byDay); p.dirty=true; syncAll(); return {program:p,week:wk+1,slot:ws.indexOf(w)+1,workout:w}},
+      ws.push(w); ws.sort(byDay); p.dirty=true; syncAll(); return {program:p,week:wk+1,slot:letter(ws.indexOf(w)),workout:w}},
     copyWeek:function(o){var p=mustProg(o.program_id), f=(+o.from_week||1)-1; if(!p.weeks[f]) throw new Error("No week "+(f+1)+".");
       (o.to_weeks||[]).forEach(function(t){t=+t-1; if(t<0||t>11) throw new Error("Weeks run 1 to 12."); while(p.weeks.length<=t) p.weeks.push([]); p.weeks[t]=clone(p.weeks[f])});
       p.dirty=true; syncAll(); return p},

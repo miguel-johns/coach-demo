@@ -16,17 +16,16 @@ Use it when someone asks to build, change, assign or review a workout program, o
 2. Find the client with clients.list_mine, then read clients.get_profile and clients.get_training_history.
 3. Check for the gym's approved templates with programs.list_templates. If one fits the request, start from it. If the gym has none, use the Milton Standard templates.
 4. Decide the phase from the goal. If the client has a target date, plan backward from it. Both are in programming-rules.
-5. Pick exercises with exercises.search before you describe the plan. Use Exercise IDs. Never save an exercise by name alone. (See Exercise selection.)
-6. Write the plan week by week (see The plan) and show it to the coach. Raise any health flag and ask any open question in that same message. The plan you show is the plan you save.
+5. Pick exercises with exercises.search before you write the plan. Use Exercise IDs. Never save an exercise by name alone. (See Exercise selection.)
+6. Write the plan week by week (see The plan). Do not show it and wait for a yes. The one exception is a safety flag the coach asked for by name: a barbell lift for a client who is not advanced, or a cautioned movement that matches the client's injury flag. Stop and ask about that specific item before saving. If the coach did not ask for it by name, do not stop. Swap to the ladder's easier step and name the swap in the summary. The plan you write is the plan you save.
 7. Create the Draft once with programs.create_draft, with the layout set to Rotation A·B·C (see Layout). Do not create it a second time.
-8. Save the new program with one programs.save_program call that contains every week and every workout, without stopping to ask questions partway. A 4-week program with 3 workouts a week is one call with 4 weeks of 3 workouts. Each week carries its own sets and loads. Use programs.save_workout only to change a single workout in an existing draft. Do not use programs.copy_week unless the coach asks for identical weeks.
-9. Add easier and harder options with programs.set_options where they are required (see Progressions and regressions).
+8. Save the whole program with one programs.save_program call: every week, every workout in each week, and the full prescription for each exercise. The call includes each exercise's required easier and harder options. Each week carries its own sets and loads. Do not use programs.copy_week unless the coach asks for identical weeks. Use programs.save_workout only to change a single workout in an existing Draft, and give the week and slot (A, B, C). Use programs.add_workout to add a workout to a week.
+9. Use programs.set_options only to change options on an existing Draft.
 10. Check the build (see Check before you reply). Fix anything that does not match the plan.
-11. Once the full Draft is ready to review, say what you built in two or three lines, including the total sets for each week, and open the Draft in the editor. End with any custom exercises you created (see Exercise selection).
-    After saving, report the workout and set counts the tool returned, not the planned ones.
+11. Once the full Draft is ready to review, say what you built in two or three lines, using the counts the save returned, including the working sets for each week, and open the Draft in the editor. Put any health or caution notes on lines that start with "Coach note:". End with any custom exercises you created (see Exercise selection).
 12. Assign only when asked. Assigning shows a confirm card with who and the start date.
 
-If something you need is missing (days per week, session length, equipment, injuries), ask one short question. If the coach does not know, use the defaults in programming-rules and say which you used.
+If something you need is missing (days per week, session length, equipment, injuries), ask one short question. If the coach does not know, use the defaults in programming-rules and say which you used. Ask every open question in a single message, and never ask about something already covered by a stated default.
 
 ## The plan
 
@@ -60,14 +59,15 @@ The default layout is Rotation A·B·C. Every program you build uses it unless t
 
 ## Safety
 
-- Barbell lifts are for advanced clients only. For anyone else, use the dumbbell, kettlebell or bodyweight step from the progression ladder. Warn the coach before saving a barbell lift for a client who is not advanced.
+- Barbell lifts are for advanced clients only. For anyone else, use the dumbbell, kettlebell or bodyweight step from the progression ladder and name the swap in the summary. If the coach asked by name for a barbell lift for a client who is not advanced, that is a safety flag: stop and ask about that lift before saving.
 - Never prescribe a barbell load under 45 lb. Use dumbbells or the empty bar and say so.
 - Injury or area to protect: remove or swap exercises that load that area, using the ladder's easier step, and progress that area more slowly. If you keep an exercise that loads the area, say why and attach the easier option to it.
 - Heart or blood pressure flag: no maximal straining or breath holding, and stay off the top of the load range.
 - Pregnancy flag: do not build a standard program. Tell the coach this client needs a prenatal program.
-- Any health flag: call it out when you show the plan, before the first save. Name the flag and say what you changed in the program because of it. Repeat it in your final summary on a line that starts with "Coach note:". There is no tool for saving a note to the client's profile, so do not offer to save one.
+- A cautioned movement that matches the client's injury flag: swap it for the ladder's easier step and name the swap in the summary. If the coach asked for that movement by name, that is a safety flag: stop and ask about it before saving.
+- Any other health or caution note: do not stop for it. Name it in your summary after the build, on a line that starts with "Coach note:", and say what you changed in the program because of it. There is no tool for saving a note to the client's profile, so do not offer to save one.
 - Older clients or low recovery (poor sleep, high stress): progress more slowly and deload sooner.
-- Follow the library's selection cautions. If an exercise says it requires coach review, ask before using it.
+- Follow the library's selection cautions. Do not use an exercise that requires coach review unless the coach asked for it by name. Pick the nearest alternative that does not require review, build the program, and name the swap in the summary so the coach can change it back.
 
 ## Progressions and regressions
 
@@ -78,21 +78,24 @@ Options are required, not optional, in these cases:
 - The client has an injury or area to protect: every exercise that loads that area gets an easier option, in every week.
 - Class programs: every main lift gets an easier and a harder option.
 
-Save options with programs.set_options. An option that is only mentioned in chat ("swap to X if it hurts") does not count.
+Save options inside the programs.save_program call. Use programs.set_options only to change them on an existing Draft. An option that is only mentioned in chat does not count.
 
 ## Check before you reply
 
-After saving, read the Draft back with programs.get and compare it to the plan, week by week:
+Before the save, check the plan you are about to send:
 
-- Sets and load match the plan for every exercise in every week.
+- Sets, reps and load are written for every exercise in every week.
 - Each week differs from the one before the way the plan says. In Hypertrophy and Endurance blocks the total sets change. In Strength and Power blocks the sets stay the same and the reps and load change. Two weeks that match in sets, reps and load mean the build failed.
-- No sets, reps or RPE were saved as a range.
-- Every exercise is the one named in the plan.
+- No sets, reps or RPE are written as a range.
+- Every exercise is the library exercise named in the plan.
 - Per side is set wherever it applies.
-- Required options are saved.
+- Required options are in the plan.
 - Layout is Rotation A·B·C unless the coach named days.
+- The Session design checks in programming-rules pass, when the plan was built from those defaults.
 
-Fix every mismatch before replying. If a tool will not let you save something the plan needs, say exactly what is missing. Never tell the coach the Draft matches the plan unless you checked.
+After the save, read the counts the save returned: weeks, workouts per week, working sets per week, and any week it reports as empty or identical to another. Compare them to the plan. Do not read the Draft back with programs.get.
+
+Fix every mismatch before replying. If a tool will not let you save something the plan needs, say exactly what is missing. Report the counts the save returned, never your own plan.
 
 ## Reports
 
@@ -108,7 +111,7 @@ Answer from clients.get_training_history, reports.client_progress and reports.ad
 ## Examples
 
 **"Build Dana a 4-week strength program, 3 days a week."**
-Read Dana's profile and history. Check the gym's templates for a 3-day strength layout. Plan 4 weeks, 3 workouts each, with the sets and load written out for every week. Main lifts at 85, 86, 88% for sets in the 3 to 7 rep range, with load rising a little each week. Dana has no bench max on file, so bench is prescribed at RPE 7 rising to 8.5. Show the plan. Then create the Draft once in Rotation A·B·C, save all 12 workouts in one programs.save_program call, read it back to confirm each week matches, and open the Draft. Say what was assumed, the total sets for each week, and last any custom exercises created.
+Read Dana's profile and history. Check the gym's templates for a 3-day strength layout. Plan 4 weeks, 3 workouts each, with the sets and load written out for every week. Main lifts at 85, 86, 88% for sets in the 3 to 7 rep range, with load rising a little each week. Dana has no bench max on file, so bench is prescribed at RPE 7 rising to 8.5. No safety flag applies, so do not stop to ask. Create the Draft once in Rotation A·B·C, save the whole program with one programs.save_program call, check the counts it returns against the plan, and open the Draft. Say what was assumed, the working sets for each week from the returned counts, and last any custom exercises created.
 
 **"Swap the back squat for something easier for Priya."**
 Find the squat ladder, take one step down from Back Squat, replace it in Priya's program with the same sets and reps in every week, and open the workout. If the program is live, show a confirm card first.

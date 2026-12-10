@@ -5,6 +5,7 @@ import { z } from 'zod'
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('A date as YYYY-MM-DD')
 const clientId = z.string().describe('A client contact_id from clients.list_mine, never a name')
 const programId = z.string().describe('A program_id from programs.list or programs.create_draft')
+const slot = z.union([z.number().int().min(1).max(7), z.string().regex(/^[A-Ga-g]$/)])
 const exerciseRef = z.string().describe('An Exercise ID from exercises.search, like EX0123')
 const units = z.enum(['reps', 's', 'min', 'm', 'yd', 'cal'])
 
@@ -175,7 +176,7 @@ export const COACHING_TOOLS = [
     input: z.object({
       program_id: programId,
       week: z.number().int().min(1).max(12),
-      slot: z.number().int().min(1).max(7).describe('Which workout of the week, 1 for the first, as listed by programs.get'),
+      slot: slot.describe('Which workout of the week: a letter (A for the first) or a number (1 for the first), as listed by programs.get'),
       workout,
     }),
   },
@@ -187,6 +188,9 @@ export const COACHING_TOOLS = [
     input: z.object({
       program_id: programId,
       week: z.number().int().min(1).max(12),
+      slot: slot
+        .optional()
+        .describe('Optional. The new workout\'s slot: the next letter after the last workout (D in a week of A, B, C), or its number'),
       workout,
     }),
   },
