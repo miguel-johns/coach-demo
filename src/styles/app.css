@@ -1402,6 +1402,7 @@ table.wb-pt{width:100%;border-collapse:collapse;min-width:860px}
 .wb-ehead{display:flex;align-items:center;gap:10px;padding:12px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .wb-back{font-size:14px}
 .wb-sp{flex:1}
+.wb-na{font-size:14px;color:var(--muted)}
 .wb-pname{font:700 20px var(--display);border:1px solid transparent;border-radius:8px;padding:4px 8px;min-width:120px;width:min(380px,100%);background:none}
 .wb-pname:hover{border-color:var(--line)}
 .wb-meta{display:flex;align-items:center;gap:12px;padding:12px 20px;flex-wrap:wrap;border-bottom:1px solid var(--line)}

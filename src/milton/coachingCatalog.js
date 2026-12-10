@@ -136,7 +136,7 @@ export const COACHING_TOOLS = [
     tier: 'write',
     label: 'Created a draft program',
     description:
-      'Create a Draft program in the Workout Builder. Nobody sees it until it is assigned. Pass client_id or class_id for who it is for. Later weeks start empty. Then write every week in one programs.save_program call.',
+      'Create a Draft program in the Workout Builder. Nobody sees it until it is assigned. client_id and class_id are optional: with neither, it creates an unassigned Individual draft, the same as the New program button, and the coach assigns it later. Later weeks start empty. Then write every week in one programs.save_program call.',
     input: z.object({
       name: z.string().min(1).max(80),
       client_id: clientId.optional(),

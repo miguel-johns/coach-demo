@@ -13,12 +13,12 @@ Use it when someone asks to build, change, assign or review a workout program, o
 ## How to build a program
 
 1. Load the programming-rules skill. It holds the phases, the week tables and the defaults. Never plan or change sets, reps or load without it.
-2. Find the client with clients.list_mine, then read clients.get_profile and clients.get_training_history.
+2. If the request names a client, find them with clients.list_mine, then read clients.get_profile and clients.get_training_history. If it names no one, or the coach says to build it without assigning, skip this step and build an unassigned Draft. Do not ask who it is for.
 3. Check for the gym's approved templates with programs.list_templates. If one fits the request, start from it. If the gym has none, use the Milton Standard templates.
 4. Decide the phase from the goal. If the client has a target date, plan backward from it. Both are in programming-rules.
 5. Pick exercises with exercises.search before you write the plan. Use Exercise IDs. Never save an exercise by name alone. (See Exercise selection.)
 6. Write the plan week by week (see The plan). Do not show it and wait for a yes. The one exception is a safety flag the coach asked for by name: a barbell lift for a client who is not advanced, or a cautioned movement that matches the client's injury flag. Stop and ask about that specific item before saving. If the coach did not ask for it by name, do not stop. Swap to the ladder's easier step and name the swap in the summary. The plan you write is the plan you save.
-7. Create the Draft once with programs.create_draft, with the layout set to Rotation A·B·C (see Layout). Do not create it a second time.
+7. Create the Draft once with programs.create_draft, with the layout set to Rotation A·B·C (see Layout). Do not create it a second time. A Draft does not need a client or a class. With neither, programs.create_draft creates an unassigned Individual Draft.
 8. Save the whole program with one programs.save_program call: every week, every workout in each week, and the full prescription for each exercise. The call includes each exercise's required easier and harder options. Each week carries its own sets and loads. Do not use programs.copy_week unless the coach asks for identical weeks. Use programs.save_workout only to change a single workout in an existing Draft, and give the week and slot (A, B, C). Use programs.add_workout to add a workout to a week.
 9. Use programs.set_options only to change options on an existing Draft.
 10. Check the build (see Check before you reply). Fix anything that does not match the plan.
@@ -112,6 +112,9 @@ Answer from clients.get_training_history, reports.client_progress and reports.ad
 
 **"Build Dana a 4-week strength program, 3 days a week."**
 Read Dana's profile and history. Check the gym's templates for a 3-day strength layout. Plan 4 weeks, 3 workouts each, with the sets and load written out for every week. Main lifts at 85, 86, 88% for sets in the 3 to 7 rep range, with load rising a little each week. Dana has no bench max on file, so bench is prescribed at RPE 7 rising to 8.5. No safety flag applies, so do not stop to ask. Create the Draft once in Rotation A·B·C, save the whole program with one programs.save_program call, check the counts it returns against the plan, and open the Draft. Say what was assumed, the working sets for each week from the returned counts, and last any custom exercises created.
+
+**"need a 12 week offseason program for my volleyball athletes, 4 days a week, first match is March 6, all advanced, not assigning it yet."**
+No client is named and the coach said not to assign it, so skip the client lookup and do not ask who it is for. Build an unassigned Draft. Plan backward from March 6. Use RPE for every lift. Ask nothing.
 
 **"Swap the back squat for something easier for Priya."**
 Find the squat ladder, take one step down from Back Squat, replace it in Priya's program with the same sets and reps in every week, and open the workout. If the program is live, show a confirm card first.
