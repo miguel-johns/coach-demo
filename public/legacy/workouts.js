@@ -167,7 +167,11 @@
     if(!DB.CP||p.type!=="person"||!p.cp&&(!p.assigned[0]||p.status!=="live"||p.archived)) return;
     var pid=p.cp?p.cp.pid:p.assigned[0], c=DB.CP.get(pid); if(!c||!c.programs) return;
     var g=p.cp?c.programs[p.cp.i]:null;
-    if(p.archived||p.assigned[0]!==pid||p.status!=="live"){ if(g&&!g.end) g.end=TODAY; if(p.assigned[0]!==pid) p.cp=null; return }
+    if(p.archived||p.assigned[0]!==pid||p.status!=="live"){
+      if(g&&!g.end){
+        if(g.start>=TODAY){var gi=p.cp.i; c.programs.splice(gi,1); WB.programs.forEach(function(q){ if(q.cp&&q.cp.pid===pid&&q.cp.i>gi) q.cp.i-- }); p.cp=null; return}
+        g.end=isoAdd(TODAY,-1)}
+      if(p.assigned[0]!==pid) p.cp=null; return }
     if(!g){var start=p.start||TODAY, endAt=start>TODAY?isoAdd(start,-1):TODAY, w=cpWorkouts(p);
       c.programs.forEach(function(x){ if(!x.end) x.end=endAt<x.start?x.start:endAt });
       c.programs.push({name:p.name,start:start,end:null,rot:w.rot,focus:p.goal||"",workouts:w.workouts,why:"",whyBy:"",whyDay:""});
@@ -496,7 +500,9 @@
           S.layout==="rotation"?"Rotation A·B·C: they work through the workouts in order.":"Set days: "+S.weeks[0].map(function(w){return DAYS[w.day]}).join(", ")]
             .concat(S.type==="person"?["It shows on "+M.first(pname(ppl[0]))+"'s Coaching card and Program history"+(S.start>TODAY?" from "+dstr(dObj(S.start))+".":" now.")]:[])};
         re();
-      } else {re(); M.toast("Saved.",undo)}
+      } else {
+        var unlive=!hasA(S)&&S.status==="live"; if(unlive) S.status="draft";
+        re(); M.toast(unlive?"Nobody is assigned, so this program is back to Draft.":"Saved.",undo)}
     },
     altDel:function(n){var e=getE(S.open); e.alts=e.alts.filter(function(a){return a.n!==n}); var w=S.who[e.n]; if(w) Object.keys(w).forEach(function(k){ if(w[k]===n) delete w[k] }); S.dirty=true; re()},
     altDefault:function(){var e=getE(S.open); WB.alts[e.n]=clone(e.alts); M.toast("Saved. "+e.n+" brings these options every time you add it.")},
