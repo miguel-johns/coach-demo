@@ -98,6 +98,7 @@ export const coachRead = {
       coach: p.coach || null,
       goals: c.goals,
       health: c.health,
+      intake: c.intake || null,
       notes: (c.notes || []).map((n) => ({ by: n.by, on: n.iso, text: n.text, pinned: !!n.pinned })),
       sessions_booked: (c.booked || []).map((b) => ({ day: days[b.dow], coach: b.coach })),
       solo_days: (c.solo || []).map((d) => days[d]),
