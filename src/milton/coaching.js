@@ -42,7 +42,9 @@ function mayCoach(pid) {
 function mustCoach(pid) {
   if (!mayCoach(pid)) {
     const p = M().person(pid)
-    throw new Error(`${p ? p.name : pid} is coached by ${p?.coach || 'someone else'}. As a coach you can only program for your own clients.`)
+    throw new Error(
+      `Refused: ${p ? p.name : pid} is coached by ${p?.coach || 'another coach'}, not ${me().name}. Coaches see only their own clients, so that needs an admin. Tell the coach exactly that.`,
+    )
   }
 }
 function mayProgram(p) {
@@ -52,7 +54,7 @@ function mayProgram(p) {
 }
 function mustProgram(id) {
   const p = ops().raw(id)
-  if (!mayProgram(p)) throw new Error(`"${p.name}" belongs to ${p.coach}. As a coach you can only change programs for your own clients.`)
+  if (!mayProgram(p)) throw new Error(`Refused: "${p.name}" belongs to ${p.coach}'s client. That needs an admin.`)
   return p
 }
 function clientsFor() {
@@ -251,9 +253,25 @@ export const coachWrite = {
 
   'programs.save_workout'(o) {
     const p = mustProgram(o.program_id)
-    const restore = ops().capture(pidsOf(p))
-    const r = ops().saveWorkout(o)
-    return writeOut(restore, p.id, `Saved "${r.workout.name}" in week ${r.week} of ${p.name}`, { week: r.week, workout: r.workout.name, exercises: r.workout.items.length })
+    const save = () => {
+      const restore = ops().capture(pidsOf(p))
+      const r = ops().saveWorkout(o)
+      return writeOut(restore, p.id, `Saved "${r.workout.name}" in week ${r.week} of ${p.name}`, { week: r.week, workout: r.workout.name, exercises: r.workout.items.length })
+    }
+    if (p.status === 'live' && !p.archived) {
+      const who = p.type === 'person' ? p.assigned.map((id) => M().person(id)?.name).filter(Boolean).join(', ') : 'the class'
+      return {
+        needsConfirm: {
+          title: `"${p.name}" is live for ${who || 'its client'}. Change "${o.workout.name}" in week ${o.week}? They see it on their next workout.`,
+          action: 'Save change',
+          apply: () => {
+            const out = save()
+            return { summary: out.summary, show: out.show, undo: out.undo }
+          },
+        },
+      }
+    }
+    return save()
   },
 
   'programs.copy_week'(o) {
@@ -322,6 +340,34 @@ export const coachConfirm = {
         const restore = ops().capture([cid].filter(Boolean))
         ops().assign({ program_id: p.id, client_id: cid, class_id: kid, start })
         return { summary: `Assigned "${p.name}" to ${who}`, show: show(p.id), undo: restore }
+      },
+    }
+  },
+
+  'programs.unassign'({ program_id }) {
+    const p = mustProgram(program_id)
+    if (p.status !== 'live') throw new Error(`"${p.name}" is not assigned.`)
+    const who = p.type === 'person' ? p.assigned.map((id) => M().person(id)?.name).join(', ') : `${p.classes.length} class${p.classes.length === 1 ? '' : 'es'}`
+    return {
+      title: `Unassign "${p.name}" from ${who}? It stops showing on their Coaching card and goes back to Draft.`,
+      action: 'Unassign',
+      apply: () => {
+        const restore = ops().capture(pidsOf(p))
+        ops().unassign({ program_id })
+        return { summary: `Unassigned "${p.name}" from ${who}`, show: show(p.id), undo: restore }
+      },
+    }
+  },
+
+  'programs.archive'({ program_id }) {
+    const p = mustProgram(program_id)
+    return {
+      title: `Archive "${p.name}"?${p.status === 'live' ? ' It is live, so it also comes off its client or class.' : ''} You can restore it later.`,
+      action: 'Archive',
+      apply: () => {
+        const restore = ops().capture(pidsOf(p))
+        ops().archive({ program_id })
+        return { summary: `Archived "${p.name}"`, show: { page: 'workouts' }, undo: restore }
       },
     }
   },

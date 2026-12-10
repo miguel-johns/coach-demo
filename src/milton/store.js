@@ -21,6 +21,7 @@ export function currentContext() {
     today: DB.TODAY,
     now: M.toMin ? formatMinutes(DB.NOW) : null,
     you: M.you(),
+    programming_note: M.wbOps?.note().status === 'approved' ? M.wbOps.note().text : null,
     team: DB.TEAM.map((t) => ({ id: t.id, name: t.name, role: t.role })),
     services: DB.SERVICES.map((s) => ({ id: s.id, name: s.name, where: s.where })),
     screen: { page: M.route.page, tab: M.route.tab || null, title: page.title },

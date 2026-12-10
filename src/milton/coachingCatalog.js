@@ -14,8 +14,15 @@ const exercise = z.object({
   target: z.union([z.number(), z.string()]).describe('Reps, seconds or distance per set, like 8 or "6-8"'),
   unit: units.optional().describe('Leave out to use the library default'),
   each_side: z.boolean().optional(),
-  load: z.enum(['none', 'weight', 'percent_1rm', 'rpe', 'bodyweight']).optional(),
+  load: z
+    .enum(['weight', 'percent_1rm', 'rpe', 'bodyweight', 'none'])
+    .describe('Required. Use rpe when no max is on file; none only for timed or distance work.'),
   load_value: z.union([z.number(), z.string()]).optional().describe('Pounds, % of 1RM or RPE, matching load'),
+  per_set: z
+    .array(z.object({ target: z.union([z.number(), z.string()]), load_value: z.union([z.number(), z.string()]).optional() }))
+    .max(12)
+    .optional()
+    .describe('One row per set when sets differ, like a ramp'),
   rest_sec: z.number().int().min(0).max(600).optional(),
   tempo: z.string().optional(),
   note: z.string().max(200).optional().describe('A short coaching cue'),
@@ -183,6 +190,20 @@ export const COACHING_TOOLS = [
     description:
       "Assign a program so it goes live: to one client, or to a class. It shows on the client's Coaching card and Program history. A card asks the coach to confirm.",
     input: z.object({ program_id: programId, client_id: clientId.optional(), class_id: z.string().optional(), start: date.optional() }),
+  },
+  {
+    name: 'programs.unassign',
+    tier: 'confirm',
+    label: 'Asked to unassign a program',
+    description: 'Take a live program off its client or class. It goes back to Draft. A card asks the coach to confirm.',
+    input: z.object({ program_id: programId }),
+  },
+  {
+    name: 'programs.archive',
+    tier: 'confirm',
+    label: 'Asked to archive a program',
+    description: 'Archive a program so it leaves the list. It can be restored from the Workout Builder. A card asks to confirm.',
+    input: z.object({ program_id: programId }),
   },
   {
     name: 'templates.import',
