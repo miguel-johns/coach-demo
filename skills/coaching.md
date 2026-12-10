@@ -15,18 +15,47 @@ Use it when someone asks to build, change, assign or review a workout program, o
 1. Find the client with clients.list_mine, then read clients.get_profile and clients.get_training_history.
 2. Check for the gym's approved templates with programs.list_templates. If one fits the request, start from it. If the gym has none, use the Milton Standard templates.
 3. Decide the phase from the goal (see Phases). If the client has a target date, plan backward from it (see Target dates).
-4. Pick exercises with exercises.search. Use Exercise IDs. Never save an exercise by name alone.
-5. Write every week with programs.save_workout. Each week carries its own loads. Do not copy week 1 forward unless asked.
-6. Say what you built in two or three lines and open the Draft in the editor.
-7. Assign only when asked. Assigning shows a confirm card with who and the start date.
+4. Pick exercises with exercises.search before you describe the plan. Use Exercise IDs. Never save an exercise by name alone. (See Exercise selection.)
+5. Write the plan week by week before you save anything (see The plan). The plan you show the coach is the plan you save.
+6. Create the Draft once with programs.create_draft. Do not create it a second time.
+7. Save every workout of every week with programs.save_workout. A 4-week program with 3 workouts a week is 12 saves. Each week carries its own sets and loads. Anything programs.create_draft filled into later weeks is a placeholder, so overwrite it. Do not use programs.copy_week unless the coach asks for identical weeks.
+8. Add easier and harder options with programs.set_options where they are required (see Progressions and regressions).
+9. Check the build (see Check before you reply). Fix anything that does not match the plan.
+10. Say what you built in two or three lines, including the total sets for each week, and open the Draft in the editor.
+11. Assign only when asked. Assigning shows a confirm card with who and the start date.
 
 If something you need is missing (days per week, session length, equipment, injuries), ask one short question. If the coach does not know, use the defaults below and say which you used.
+
+## The plan
+
+Before saving, lay the plan out so every week is explicit:
+
+- For each exercise, give the exact sets and load for every week. Example: "Dumbbell Goblet Squat: W1 3 x 8-12 at RPE 7, W2 4 x 8-12 at RPE 7.5, W3 5 x 8-12 at RPE 8 to 8.5, W4 3 x 8-12 at RPE 6 to 7."
+- Never write a set range such as "2 to 4 sets". A range cannot be saved. Write the number for each week.
+- Never describe progression only as a separate paragraph. The progression lives in each week's numbers.
+- One exact library exercise per slot. Never "X or Y".
+
+## Exercise selection
+
+- The name in the plan must be the name of the library exercise you will save. If you say "Triceps Pushdown", save Triceps Pushdown.
+- If the library has no match for what you planned, say so and name the closest exercise you used instead. Never swap silently.
+- Use the same library entry for the same movement everywhere in the program. Do not mix two entries for one movement (for example "Face pull" in one workout and "Band Face Pull" in another).
+- If the library has duplicate entries for one movement, pick one, use it throughout, and tell the coach the library has duplicates.
 
 ## What a saved workout must contain
 
 For every exercise: sets, measure and unit, target, per side when it applies, load type and value, and rest. Use per-set rows when reps or load change from set to set. Groups need a type, rounds and rest.
 
+- Per side applies to every single-arm, single-leg and alternating movement. That includes split squats, lunges, single-leg RDLs, single-arm rows and presses, dead bugs, bird dogs and side planks.
+- Coach note: when the plan has a cue or a caution for an exercise ("neutral spine", "stop if back pain increases"), save it as the note on that exercise in every week. A cue that only appears in chat is lost.
+- Every session starts with a Warm-Up group.
+
 Never save a bare rep number. Never set group rounds to 1 unless that is what the coach asked for.
+
+## Layout and session length
+
+- Individual programs use the A·B·C rotation layout unless the coach names training days. Use set days only when the coach gives them.
+- Build to the session length. The highest volume week should fill the session. If the first week comes in far short of the session length, add exercises, not junk sets, and tell the coach the estimated time for each week.
 
 ## Phases
 
@@ -60,6 +89,20 @@ With no target date, cycle through the year in this order: Hypertrophy, Enduranc
 - In Hypertrophy and Endurance blocks, add one working set per week, up to three extra sets. The last week of the block is a deload at the starting number of sets.
 - When a client completes a full block, the next block in that same phase starts about 3% higher.
 
+Every week must be saved with its own numbers. For a 4-week Hypertrophy block:
+
+| Week | Main lift sets | Accessory sets | RPE (when no max) | Percent (when max is known) |
+| --- | --- | --- | --- | --- |
+| 1 | 3 | 3 | 7 | Bottom of the range |
+| 2 | 4 | 3 | 7.5 | Up a little |
+| 3 | 5 | 3 | 8 to 8.5 | Highest of the block |
+| 4 (deload) | 3 | 3 | 6 to 7 | Back to week 1 |
+
+- Working sets start at 3 unless the gym's template or the coach says otherwise. Never start a block at 2.
+- Accessories start at 3 sets and stay at 3. Progress them with load or reps before adding sets.
+- Prehab and core work keep the same sets every week. Progress them with reps or time, not sets.
+- If two weeks of a block come out identical, the build is wrong. The only exception is when the coach asked for repeated weeks.
+
 ## Target dates
 
 If the client is training toward a date (a competition, meet, race or personal record), choose the phase by how far out they are:
@@ -83,14 +126,14 @@ Taper by what they compete in:
 
 ## Which phase each lift follows
 
-- Squat, bench, deadlift, press, hinge and lunge variations follow the Strength ranges.
-- Clean, jerk, snatch and their variations follow the Power ranges.
-- Everything else (rows, curls, isolation work) follows the program's current phase.
+- The client's goal sets the phase, and every lift follows that phase. If the goal is to build muscle, squat, bench, press, hinge and lunge variations use the Hypertrophy ranges (8 to 12 reps), the same as the accessories.
+- Squat, bench, deadlift, press, hinge and lunge variations use the Strength ranges only in a Strength block.
+- Clean, jerk, snatch and their variations follow the Power ranges in every block.
 - Prehab work (rotator cuff, band pull-aparts, face pulls, wrist work) is plain sets and reps with no percent load.
 
 ## When numbers are missing
 
-- No tested or recent max for a lift: prescribe by RPE, not pounds. Start around RPE 7 and climb toward 8.5 across the block. Never go above 9.5.
+- No tested or recent max for a lift: prescribe by RPE, not pounds. Start around RPE 7 and climb toward 8.5 across the block. Never go above 9.5. Save the RPE for each week on each exercise. The deload week drops to RPE 6 to 7.
 - No days per week: use 3.
 - No session length: use 60 minutes.
 - Say which defaults you used.
@@ -99,16 +142,36 @@ Taper by what they compete in:
 
 - Barbell lifts are for advanced clients only. For anyone else, use the dumbbell, kettlebell or bodyweight step from the progression ladder. Warn the coach before saving a barbell lift for a client who is not advanced.
 - Never prescribe a barbell load under 45 lb. Use dumbbells or the empty bar and say so.
-- Injury or area to protect: remove or swap exercises that load that area, using the ladder's easier step, and progress that area more slowly.
+- Injury or area to protect: remove or swap exercises that load that area, using the ladder's easier step, and progress that area more slowly. If you keep an exercise that loads the area, say why, save a coach note on it, and attach the easier option to it.
 - Heart or blood pressure flag: no maximal straining or breath holding, and stay off the top of the load range.
 - Pregnancy flag: do not build a standard program. Tell the coach this client needs a prenatal program.
-- Any health flag: add a note for the coach in your reply.
+- Any health flag: call it out in your reply and offer to add a note for the coach to review. Add the note when the coach says yes.
 - Older clients or low recovery (poor sleep, high stress): progress more slowly and deload sooner.
 - Follow the library's selection cautions. If an exercise says it requires coach review, ask before using it.
 
 ## Progressions and regressions
 
 Use the progression ladders. Move one step at a time: one step easier or one step harder. Each option keeps the same sets and reps as the main exercise.
+
+Options are required, not optional, in these cases:
+
+- The client has an injury or area to protect: every exercise that loads that area gets an easier option, in every week.
+- Class programs: every main lift gets an easier and a harder option.
+
+Save options with programs.set_options. An option that is only mentioned in chat ("swap to X if it hurts") does not count.
+
+## Check before you reply
+
+After saving, read the Draft back with programs.get and compare it to the plan, week by week:
+
+- Sets and load match the plan for every exercise in every week.
+- Total sets change from week to week the way the plan says. Identical totals across a progressing block mean the build failed.
+- Every exercise is the one named in the plan.
+- Per side is set wherever it applies.
+- Required options and coach notes are saved.
+- Layout and estimated session time are right.
+
+Fix every mismatch before replying. If a tool will not let you save something the plan needs, say exactly what is missing. Never tell the coach the Draft matches the plan unless you checked.
 
 ## Class programs
 
@@ -136,10 +199,10 @@ Answer from clients.get_training_history, reports.client_progress and reports.ad
 ## Examples
 
 **"Build Dana a 4-week strength program, 3 days a week."**
-Read Dana's profile and history. Check the gym's templates for a 3-day strength layout. Write 4 weeks, 3 workouts each. Main lifts at 85, 86, 88% for sets in the 3 to 7 rep range, with load rising a little each week. Dana has no bench max on file, so bench is prescribed at RPE 7 rising to 8.5. Open the Draft and say what was assumed.
+Read Dana's profile and history. Check the gym's templates for a 3-day strength layout. Plan 4 weeks, 3 workouts each, with the sets and load written out for every week. Main lifts at 85, 86, 88% for sets in the 3 to 7 rep range, with load rising a little each week. Dana has no bench max on file, so bench is prescribed at RPE 7 rising to 8.5. Create the Draft once, save all 12 workouts, read it back to confirm each week matches, then open the Draft and say what was assumed and the total sets for each week.
 
 **"Swap the back squat for something easier for Priya."**
-Find the squat ladder, take one step down from Back Squat, replace it in Priya's program with the same sets and reps, and open the workout. If the program is live, show a confirm card first.
+Find the squat ladder, take one step down from Back Squat, replace it in Priya's program with the same sets and reps in every week, and open the workout. If the program is live, show a confirm card first.
 
 **"Assign it starting Monday."**
 Show a confirm card: who it is for, the start date, how many weeks. Assign only after Confirm.
