@@ -271,14 +271,14 @@
   }
   function tally(w){var n=0,sets=0,warm=0; w.items.forEach(function(it){ if(it.t==="ex"){n++; sets+=it.per?it.per.length:it.sets} else if(it.k==="warmup"){warm+=it.rounds} else if(it.k!=="cooldown"){n+=it.c.length; sets+=it.rounds*it.c.length} }); return {n:n,sets:sets,warm:warm}}
   function weekSets(ws){return (ws||[]).reduce(function(s,w){return s+tally(w).sets},0)}
-  function emptyWeeks(p){return p.weeks.map(function(ws,i){return ws.length?0:i+1}).filter(Boolean)}
+  function emptyWeeks(p){var n=Math.max(p.weeks.length,+p.want||0), a=[]; for(var i=0;i<n;i++) if(!(p.weeks[i]&&p.weeks[i].length)) a.push(i+1); return a}
   function weekList(a){return a.length===1?"Week "+a[0]:"Weeks "+a.slice(0,-1).join(", ")+" and "+a[a.length-1]}
   function statLine(t){return pl(t.n,"exercise")+' · '+pl(t.sets,"working set")+(t.warm?' · warm-up '+pl(t.warm,"round"):"")}
   function exSig(e){return [e.n,e.per?e.per.map(function(x){return [x.t,x.l==null?null:x.l]}):[e.sets,e.target],e.unit,e.side||false,e.load||null,e.lv==null?null:e.lv]}
   function weekSig(ws){return JSON.stringify(ws.map(function(w){return w.items.map(function(it){return it.t==="ex"?exSig(it):[it.k,it.rounds,it.c.map(exSig)]})}))}
   function identicalWeeks(p){var by={},order=[]; p.weeks.forEach(function(ws,i){ if(!ws.length) return; var s=weekSig(ws); if(!by[s]){by[s]=[];order.push(s)} by[s].push(i+1)});
     return order.map(function(s){return by[s]}).filter(function(g){return g.length>1})}
-  function counts(p){return {weeks:p.weeks.length,workouts_per_week:p.weeks.map(function(ws){return ws.length}),working_sets_per_week:p.weeks.map(weekSets),weeks_without_workouts:emptyWeeks(p),identical_weeks:identicalWeeks(p)}}
+  function counts(p){return {weeks:p.weeks.length,weeks_requested:Math.max(+p.want||0,p.weeks.length),weeks_saved:p.weeks.filter(function(ws){return ws.length}).length,workouts_per_week:p.weeks.map(function(ws){return ws.length}),working_sets_per_week:p.weeks.map(weekSets),weeks_without_workouts:emptyWeeks(p),identical_weeks:identicalWeeks(p)}}
   function slotIdx(s){ if(typeof s==="number"||/^\d+$/.test(String(s).trim())) return +s-1;
     var c=String(s||"").trim().toUpperCase(); if(/^[A-G]$/.test(c)) return c.charCodeAt(0)-65;
     throw new Error('Slot "'+s+'" is not valid. Use a letter A to G or a number 1 to 7.')}
@@ -756,16 +756,23 @@
       if(o.template_id){var t=WB.templates[tplIdx(o.template_id)]; if(t.status==="needs_approval") throw new Error("That template still needs the owner's approval."); ws=clone(t.workouts)}
       else ws=apiWeek(o.workouts||[]);
       var p=blankProg({name:String(o.name||"Untitled program").trim(),type:o.class_id?"class":"person",origin:"milton",layout:o.layout==="days"?"days":"rotation",goal:o.goal||"",coach:o.coach||M.you().name,
-        forPid:o.client_id||null,forClass:o.class_id||null,fromTpl:o.template_id||null,weeks:Array.from({length:n},function(_,i){return i===0?ws:[]})});
+        forPid:o.client_id||null,forClass:o.class_id||null,fromTpl:o.template_id||null,want:n,weeks:Array.from({length:n},function(_,i){return i===0?ws:[]})});
       p.fw=-1; WB.programs.unshift(p); syncAll(); return p},
     counts:function(id){return counts(mustProg(id))},
-    saveProgram:function(o){var p=mustProg(o.program_id), want=+o.sessions_per_week, list=o.weeks||[];
-      if(!list.length) throw new Error("Pass every week of the program.");
+    saveProgram:function(o){var p=mustProg(o.program_id), want=+o.sessions_per_week, list=o.weeks||[], nums=o.week_numbers||null;
+      if(!list.length) throw new Error("Pass at least one week.");
       if(list.length>12) throw new Error("A program runs at most 12 weeks.");
-      var bad=list.map(function(w,i){var n=(w.workouts||[]).length; return n===want?null:"week "+(i+1)+" has "+n}).filter(Boolean);
+      if(nums){
+        if(nums.length!==list.length) throw new Error("week_numbers lists "+nums.length+" weeks but weeks has "+list.length+". Give one week number per week. Nothing was saved.");
+        var seen={}; nums.forEach(function(n){
+          if(!(n>=1&&n<=12&&n===Math.floor(n))) throw new Error("Week "+n+" is not valid. Weeks run 1 to 12. Nothing was saved.");
+          if(seen[n]) throw new Error("Week "+n+" is listed twice. Nothing was saved."); seen[n]=1})}
+      var bad=list.map(function(w,i){var n=(w.workouts||[]).length; return n===want?null:"week "+(nums?nums[i]:i+1)+" has "+n}).filter(Boolean);
       if(bad.length) throw new Error("Each week needs "+want+" workouts, one per session. "+bad.join(", ")+". Nothing was saved.");
       var weeks=list.map(function(w){return apiWeek(w.workouts)});
-      p.weeks=weeks; p.cur=Math.min(p.cur||0,weeks.length-1); p.dirty=true; syncAll(); return p},
+      if(nums) nums.forEach(function(n,i){while(p.weeks.length<n) p.weeks.push([]); p.weeks[n-1]=weeks[i]});
+      else p.weeks=weeks;
+      p.cur=Math.min(p.cur||0,p.weeks.length-1); p.dirty=true; syncAll(); return p},
     saveWorkout:function(o){var p=mustProg(o.program_id), wk=+o.week-1, slot=slotIdx(o.slot);
       if(!p.weeks[wk]) throw new Error("Week "+o.week+" is not in this program. It has "+p.weeks.length+".");
       var ws=p.weeks[wk]; if(!(slot>=0&&slot<ws.length)) throw new Error("Week "+(wk+1)+" has "+pl(ws.length,"workout")+(ws.length?" (A to "+letter(ws.length-1)+")":"")+", so slot "+o.slot+" does not exist. Use programs.add_workout to add a workout.");

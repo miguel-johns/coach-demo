@@ -276,13 +276,15 @@ export const coachWrite = {
     return writeOut(restore, p.id, `Created draft "${p.name}"${who} (${p.weeks.length} weeks, not assigned)`, {
       status: 'draft',
       assigned_to: null,
-      next: 'Write every week in one programs.save_program call.',
+      next: 'Write the weeks with programs.save_program. A long program can be saved in parts with week_numbers (for example 1-4, then 5-8, then 9-12). It stays Incomplete until every requested week is saved.',
     })
   },
 
   'programs.save_program'(o) {
     const p = mustProgram(o.program_id)
-    return liveGuard(p, `Replace every week of it?`, () => {
+    const nums = o.week_numbers?.length ? o.week_numbers : null
+    const which = nums ? `week${nums.length === 1 ? '' : 's'} ${[...nums].sort((a, b) => a - b).join(', ')}` : null
+    return liveGuard(p, nums ? `Replace ${which} of it?` : `Replace every week of it?`, () => {
       const restore = ops().capture(pidsOf(p))
       try {
         ops().saveProgram(o)
@@ -291,7 +293,12 @@ export const coachWrite = {
         throw e
       }
       const c = ops().counts(p.id)
-      return writeOut(restore, p.id, `Saved ${c.weeks} weeks of ${p.name}`, {
+      const missing = c.weeks_without_workouts
+      return writeOut(restore, p.id, nums ? `Saved ${which} of ${p.name}` : `Saved ${c.weeks} weeks of ${p.name}`, {
+        ...(nums && { weeks_replaced: nums }),
+        ...(c.weeks_saved < c.weeks_requested && {
+          incomplete: `${c.weeks_saved} of ${c.weeks_requested} weeks are saved. Still missing: weeks ${missing.join(', ')}. Save them with programs.save_program and week_numbers before assigning.`,
+        }),
         workouts_per_week: c.workouts_per_week,
         working_sets_per_week: c.working_sets_per_week,
         weeks_without_workouts: c.weeks_without_workouts,

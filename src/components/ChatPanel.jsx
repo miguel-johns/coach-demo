@@ -31,6 +31,18 @@ function ToolStep({ part }) {
   )
 }
 
+const isToolPart = (p) => p.type.startsWith('tool-') || p.type === 'dynamic-tool'
+
+/* The label of the tool call a finished turn ended on, when Milton never replied after it. */
+function stalledStep(m) {
+  if (m?.role !== 'assistant') return null
+  const parts = m.parts.filter((p) => p.type !== 'step-start' && !(p.type === 'text' && !p.text.trim()))
+  const lastPart = parts[parts.length - 1]
+  if (!lastPart || !isToolPart(lastPart)) return null
+  const wire = lastPart.type === 'dynamic-tool' ? lastPart.toolName : lastPart.type.slice(5)
+  return TOOL_BY_NAME[fromWire(wire)]?.label || fromWire(wire)
+}
+
 const textOf = (m) => m.parts.filter((p) => p.type === 'text').map((p) => p.text).join('')
 
 const SAID_YES = /^(yes|yeah|yep|yup|sure|ok(ay)?|confirm(ed)?|do it|go ahead|please do|sounds good)\b/i
@@ -93,6 +105,7 @@ export default function ChatPanel() {
   const scrollRef = useRef(null)
   const askedRef = useRef('')
   const revealedRef = useRef(false)
+  const runningRef = useRef(0)
 
   const { messages, sendMessage, addToolOutput, status, error, regenerate } = useChat({
     transport,
@@ -101,7 +114,13 @@ export default function ChatPanel() {
       if (toolCall.dynamic) return
       const name = fromWire(toolCall.toolName)
       if (!TOOL_BY_NAME[name]) return
-      const output = await runTool(name, toolCall.input, askedRef.current)
+      runningRef.current += 1
+      let output
+      try {
+        output = await runTool(name, toolCall.input, askedRef.current)
+      } finally {
+        runningRef.current -= 1
+      }
       addToolOutput({ tool: toolCall.toolName, toolCallId: toolCall.toolCallId, output })
       if (output?.show && !chatCoversScreen()) {
         reveal(output.show, { replace: revealedRef.current })
@@ -111,6 +130,10 @@ export default function ChatPanel() {
   })
 
   const busy = status === 'submitted' || status === 'streaming'
+  const stalled =
+    status === 'ready' && !error && runningRef.current === 0 && !lastAssistantMessageIsCompleteWithToolCalls({ messages })
+      ? stalledStep(messages[messages.length - 1])
+      : null
   const lastUser = [...messages].reverse().find((m) => m.role === 'user')
   askedRef.current = lastUser ? textOf(lastUser) : ''
 
@@ -209,6 +232,10 @@ export default function ChatPanel() {
     if (status !== 'ready' || !last || last.role !== 'assistant' || spokenRef.current === last.id) return
     if (lastAssistantMessageIsCompleteWithToolCalls({ messages })) return
     spokenRef.current = last.id
+    if (stalled) {
+      v.say('Sorry, I stopped before I finished. Ask me to continue.')
+      return
+    }
     let reply = last.parts.filter((p) => p.type === 'text').map((p) => p.text).join('\n\n')
     if (waitingPending().length === 1) reply = `${reply}\n\nSay yes to confirm, or no to cancel.`
     v.say(reply || 'Done.')
@@ -252,6 +279,14 @@ export default function ChatPanel() {
             <Message key={m.id} message={m} asked={askedRef.current} />
           ))}
           {status === 'submitted' && <div className="mthink">Milton is looking</div>}
+          {stalled && (
+            <div className="mcard plain merr" role="alert">
+              Milton stopped after &ldquo;{stalled}&rdquo; without replying, so that step may not have finished.{' '}
+              <button type="button" className="mlink" onClick={() => sendMessage({ text: 'Continue where you left off.' })}>
+                Continue
+              </button>
+            </div>
+          )}
           {error && (
             <div className="mcard plain merr" role="alert">
               Milton could not answer that.{' '}

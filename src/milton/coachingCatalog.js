@@ -136,12 +136,12 @@ export const COACHING_TOOLS = [
     tier: 'write',
     label: 'Created a draft program',
     description:
-      'Create a Draft program in the Workout Builder. Nobody sees it until it is assigned. client_id and class_id are optional: with neither, it creates an unassigned Individual draft, the same as the New program button, and the coach assigns it later. Later weeks start empty. Then write every week in one programs.save_program call.',
+      'Create a Draft program in the Workout Builder. Nobody sees it until it is assigned. client_id and class_id are optional: with neither, it creates an unassigned Individual draft, the same as the New program button, and the coach assigns it later. Later weeks start empty. Then write the weeks with programs.save_program, in one call or in parts with week_numbers. Returns weeks_requested and weeks_saved; the draft is Incomplete and cannot be assigned until they match.',
     input: z.object({
       name: z.string().min(1).max(80),
       client_id: clientId.optional(),
       class_id: z.string().optional().describe('A class_id from programs.list_templates or the class list'),
-      weeks: z.number().int().min(1).max(12),
+      weeks: z.number().int().min(1).max(12).describe('The number of weeks the coach asked for'),
       layout: z
         .enum(['rotation', 'days'])
         .optional()
@@ -156,15 +156,21 @@ export const COACHING_TOOLS = [
     tier: 'write',
     label: 'Saved a program',
     description:
-      'Save every week and every workout of a program in one call, replacing what is there, including each exercise\'s easier and harder options. Every week must have exactly sessions_per_week workouts or nothing is saved. Returns the saved workout and working-set counts per week. To change options on an existing draft, use programs.set_options.',
+      'Save weeks of a program, including each exercise\'s easier and harder options. Without week_numbers it replaces every week with the weeks you pass, week 1 first. With week_numbers it replaces only those weeks and leaves the others as they are, so a long program can be saved in parts. Every week passed must have exactly sessions_per_week workouts or nothing is saved. Returns weeks_requested, weeks_saved and the workout and working-set counts per week. To change options on an existing draft, use programs.set_options.',
     input: z.object({
       program_id: programId,
       sessions_per_week: z.number().int().min(1).max(7).describe('The number of workouts a week the coach asked for'),
+      week_numbers: z
+        .array(z.number().int().min(1).max(12))
+        .min(1)
+        .max(12)
+        .optional()
+        .describe('Optional. Which weeks the weeks list replaces, in the same order, for example [9, 10, 11, 12]. Leave it out to replace every week.'),
       weeks: z
         .array(z.object({ workouts: z.array(workout).min(1).max(7) }))
         .min(1)
         .max(12)
-        .describe('Week 1 first. Each week lists its own workouts, sets and loads.'),
+        .describe('The weeks to save. Without week_numbers, week 1 first. Each week lists its own workouts, sets and loads.'),
     }),
   },
   {
