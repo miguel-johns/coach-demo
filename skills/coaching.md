@@ -1,7 +1,7 @@
 ---
 name: coaching
 description: Build, edit, assign and report on workout programs for clients and classes.
-tools: clients.list_mine, clients.get_profile, clients.get_training_history, programs.list, programs.get, programs.list_templates, programs.create_draft, programs.save_workout, programs.copy_week, programs.set_options, programs.save_template, programs.assign, programs.unassign, programs.archive, exercises.search, exercises.create, reports.client_progress, reports.adherence
+tools: clients.list_mine, clients.get_profile, clients.get_training_history, programs.list, programs.get, programs.list_templates, programs.create_draft, programs.save_program, programs.save_workout, programs.add_workout, programs.copy_week, programs.set_options, programs.save_template, programs.assign, programs.unassign, programs.archive, exercises.search, exercises.create, reports.client_progress, reports.adherence
 ---
 
 # Coaching
@@ -17,12 +17,13 @@ Use it when someone asks to build, change, assign or review a workout program, o
 3. Check for the gym's approved templates with programs.list_templates. If one fits the request, start from it. If the gym has none, use the Milton Standard templates.
 4. Decide the phase from the goal. If the client has a target date, plan backward from it. Both are in programming-rules.
 5. Pick exercises with exercises.search before you describe the plan. Use Exercise IDs. Never save an exercise by name alone. (See Exercise selection.)
-6. Write the plan week by week (see The plan) and show it to the coach. Raise any health flag and ask any open question in that same message. Do not save anything until the coach says yes. The plan you show is the plan you save.
+6. Write the plan week by week (see The plan) and show it to the coach. Raise any health flag and ask any open question in that same message. The plan you show is the plan you save.
 7. Create the Draft once with programs.create_draft, with the layout set to Rotation A·B·C (see Layout). Do not create it a second time.
-8. Save every workout of every week with programs.save_workout, without stopping to ask questions partway. A 4-week program with 3 workouts a week is 12 saves. Each week carries its own sets and loads. Anything programs.create_draft filled into later weeks is a placeholder, so overwrite it. Do not use programs.copy_week unless the coach asks for identical weeks.
+8. Save the new program with one programs.save_program call that contains every week and every workout, without stopping to ask questions partway. A 4-week program with 3 workouts a week is one call with 4 weeks of 3 workouts. Each week carries its own sets and loads. Use programs.save_workout only to change a single workout in an existing draft. Do not use programs.copy_week unless the coach asks for identical weeks.
 9. Add easier and harder options with programs.set_options where they are required (see Progressions and regressions).
 10. Check the build (see Check before you reply). Fix anything that does not match the plan.
 11. Once the full Draft is ready to review, say what you built in two or three lines, including the total sets for each week, and open the Draft in the editor. End with any custom exercises you created (see Exercise selection).
+    After saving, report the workout and set counts the tool returned, not the planned ones.
 12. Assign only when asked. Assigning shows a confirm card with who and the start date.
 
 If something you need is missing (days per week, session length, equipment, injuries), ask one short question. If the coach does not know, use the defaults in programming-rules and say which you used.
@@ -107,7 +108,7 @@ Answer from clients.get_training_history, reports.client_progress and reports.ad
 ## Examples
 
 **"Build Dana a 4-week strength program, 3 days a week."**
-Read Dana's profile and history. Check the gym's templates for a 3-day strength layout. Plan 4 weeks, 3 workouts each, with the sets and load written out for every week. Main lifts at 85, 86, 88% for sets in the 3 to 7 rep range, with load rising a little each week. Dana has no bench max on file, so bench is prescribed at RPE 7 rising to 8.5. Show the plan and wait for a yes. Then create the Draft once in Rotation A·B·C, save all 12 workouts, read it back to confirm each week matches, and open the Draft. Say what was assumed, the total sets for each week, and last any custom exercises created.
+Read Dana's profile and history. Check the gym's templates for a 3-day strength layout. Plan 4 weeks, 3 workouts each, with the sets and load written out for every week. Main lifts at 85, 86, 88% for sets in the 3 to 7 rep range, with load rising a little each week. Dana has no bench max on file, so bench is prescribed at RPE 7 rising to 8.5. Show the plan. Then create the Draft once in Rotation A·B·C, save all 12 workouts in one programs.save_program call, read it back to confirm each week matches, and open the Draft. Say what was assumed, the total sets for each week, and last any custom exercises created.
 
 **"Swap the back squat for something easier for Priya."**
 Find the squat ladder, take one step down from Back Squat, replace it in Priya's program with the same sets and reps in every week, and open the workout. If the program is live, show a confirm card first.

@@ -78,9 +78,14 @@ export const COACHING_TOOLS = [
     tier: 'read',
     label: 'Searched exercises',
     description:
-      'Search the Milton Exercise Library by name, alias, movement pattern, muscle or equipment. Returns Exercise IDs, cautions and the easier, harder and swap ladders.',
+      'Search the Milton Exercise Library by name, alias, movement pattern, muscle or equipment. Returns Exercise IDs, cautions and the easier, harder and swap ladders. Pass names to look up every exercise of a program in one call.',
     input: z.object({
       query: z.string().optional(),
+      names: z
+        .array(z.string())
+        .max(60)
+        .optional()
+        .describe('Every exercise name you plan to use. Returns the matching Exercise ID for each, or the closest options when there is no exact match.'),
       pattern: z.string().optional().describe('Like Squat, Hinge, Push, Pull, Lunge, Carry, Core'),
       equipment: z.string().optional(),
       limit: z.number().int().min(1).max(40).optional(),
@@ -130,7 +135,7 @@ export const COACHING_TOOLS = [
     tier: 'write',
     label: 'Created a draft program',
     description:
-      'Create a Draft program in the Workout Builder. Nobody sees it until it is assigned. Pass client_id or class_id for who it is for. Pass week-1 workouts, or template_id to start from a template. Then write each week with programs.save_workout.',
+      'Create a Draft program in the Workout Builder. Nobody sees it until it is assigned. Pass client_id or class_id for who it is for. Later weeks start empty. Then write every week in one programs.save_program call.',
     input: z.object({
       name: z.string().min(1).max(80),
       client_id: clientId.optional(),
@@ -146,16 +151,43 @@ export const COACHING_TOOLS = [
     }),
   },
   {
+    name: 'programs.save_program',
+    tier: 'write',
+    label: 'Saved a program',
+    description:
+      'Save every week and every workout of a program in one call, replacing what is there. Every week must have exactly sessions_per_week workouts or nothing is saved. Returns the saved workout and working-set counts per week.',
+    input: z.object({
+      program_id: programId,
+      sessions_per_week: z.number().int().min(1).max(7).describe('The number of workouts a week the coach asked for'),
+      weeks: z
+        .array(z.object({ workouts: z.array(workout).min(1).max(7) }))
+        .min(1)
+        .max(12)
+        .describe('Week 1 first. Each week lists its own workouts, sets and loads.'),
+    }),
+  },
+  {
     name: 'programs.save_workout',
     tier: 'write',
-    label: 'Saved a workout',
+    label: 'Replaced a workout',
     description:
-      'Save one workout into one week of a program. It replaces the workout on the same day, or the one named in replace_name, otherwise it adds it.',
+      'Replace one existing workout in an existing program, found by week and slot. It never adds a workout; use programs.add_workout for that.',
+    input: z.object({
+      program_id: programId,
+      week: z.number().int().min(1).max(12),
+      slot: z.number().int().min(1).max(7).describe('Which workout of the week, 1 for the first, as listed by programs.get'),
+      workout,
+    }),
+  },
+  {
+    name: 'programs.add_workout',
+    tier: 'write',
+    label: 'Added a workout',
+    description: 'Add one new workout to one week of an existing program.',
     input: z.object({
       program_id: programId,
       week: z.number().int().min(1).max(12),
       workout,
-      replace_name: z.string().optional(),
     }),
   },
   {

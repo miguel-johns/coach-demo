@@ -126,9 +126,23 @@ export const coachRead = {
     }
   },
 
-  'exercises.search'({ query, pattern, equipment, limit = 15 }) {
-    const q = (query || '').toLowerCase().trim()
+  'exercises.search'({ query, names, pattern, equipment, limit = 15 }) {
     const lib = ops().library()
+    if (Array.isArray(names) && names.length) {
+      const brief = (x) => {
+        const l = ops().ladder(x.id)
+        return { ...exBrief(x), easier: l.easier.slice(0, 2).map((y) => `${y.id} ${y.name}`), harder: l.harder.slice(0, 2).map((y) => `${y.id} ${y.name}`) }
+      }
+      const matches = names.slice(0, 60).map((raw) => {
+        const n = String(raw).toLowerCase().trim()
+        const exact = lib.find((x) => x.name.toLowerCase() === n || x.id.toLowerCase() === n || String(x.aliases).toLowerCase().split(/\s*[,;]\s*/).includes(n))
+        if (exact) return { asked: raw, match: brief(exact) }
+        const close = lib.filter((x) => x.name.toLowerCase().includes(n) || String(x.aliases).toLowerCase().includes(n)).slice(0, 3)
+        return { asked: raw, match: null, closest: close.map(brief) }
+      })
+      return { matched: matches.filter((m) => m.match).length, not_matched: matches.filter((m) => !m.match).map((m) => m.asked), results: matches }
+    }
+    const q = (query || '').toLowerCase().trim()
     const hit = (x) =>
       (!q || x.name.toLowerCase().includes(q) || String(x.aliases).toLowerCase().includes(q) || x.id.toLowerCase() === q || String(x.primary).toLowerCase().includes(q)) &&
       (!pattern || String(x.pattern).toLowerCase().includes(pattern.toLowerCase())) &&
@@ -215,7 +229,22 @@ export const coachRead = {
 }
 
 function writeOut(restore, id, summary, result) {
-  return { result: { program_id: id, ...result }, summary, show: show(id), undo: restore }
+  return { result: { program_id: id, ...result, ...ops().counts(id) }, summary, show: show(id), undo: restore }
+}
+
+function liveGuard(p, title, save) {
+  if (p.status !== 'live' || p.archived) return save()
+  const who = p.type === 'person' ? p.assigned.map((id) => M().person(id)?.name).filter(Boolean).join(', ') : 'the class'
+  return {
+    needsConfirm: {
+      title: `"${p.name}" is live for ${who || 'its client'}. ${title} They see it on their next workout.`,
+      action: 'Save change',
+      apply: () => {
+        const out = save()
+        return { summary: out.summary, show: out.show, undo: out.undo }
+      },
+    },
+  }
 }
 const pidsOf = (p) => (p.type === 'person' ? [...p.assigned, p.forPid].filter(Boolean) : [])
 
@@ -240,38 +269,50 @@ export const coachWrite = {
       client(o.client_id)
       mustCoach(o.client_id)
     } else if (!o.class_id) throw new Error('Pass client_id for an individual program or class_id for a class.')
-    if (!o.template_id && !o.workouts?.length) throw new Error('Pass week-1 workouts or a template_id.')
     const restore = ops().capture([])
     const p = ops().createDraft({ ...o, coach: o.client_id ? M().person(o.client_id).coach || me().name : me().name })
     const who = o.client_id ? M().person(o.client_id).name : o.class_id
     return writeOut(restore, p.id, `Created draft "${p.name}" for ${who} (${p.weeks.length} weeks, not assigned)`, {
       status: 'draft',
-      weeks: p.weeks.length,
-      next: 'Write each week with programs.save_workout. Then ask the coach to review and assign.',
+      next: 'Write every week in one programs.save_program call.',
+    })
+  },
+
+  'programs.save_program'(o) {
+    const p = mustProgram(o.program_id)
+    return liveGuard(p, `Replace every week of it?`, () => {
+      const restore = ops().capture(pidsOf(p))
+      try {
+        ops().saveProgram(o)
+      } catch (e) {
+        restore()
+        throw e
+      }
+      const c = ops().counts(p.id)
+      return writeOut(restore, p.id, `Saved ${c.weeks} weeks of ${p.name}`, {
+        workouts_per_week: c.workouts_per_week,
+        working_sets_per_week: c.working_sets_per_week,
+        weeks_without_workouts: c.weeks_without_workouts,
+      })
     })
   },
 
   'programs.save_workout'(o) {
     const p = mustProgram(o.program_id)
-    const save = () => {
+    return liveGuard(p, `Change workout ${o.slot} in week ${o.week}?`, () => {
       const restore = ops().capture(pidsOf(p))
       const r = ops().saveWorkout(o)
-      return writeOut(restore, p.id, `Saved "${r.workout.name}" in week ${r.week} of ${p.name}`, { week: r.week, workout: r.workout.name, exercises: r.workout.items.length })
-    }
-    if (p.status === 'live' && !p.archived) {
-      const who = p.type === 'person' ? p.assigned.map((id) => M().person(id)?.name).filter(Boolean).join(', ') : 'the class'
-      return {
-        needsConfirm: {
-          title: `"${p.name}" is live for ${who || 'its client'}. Change "${o.workout.name}" in week ${o.week}? They see it on their next workout.`,
-          action: 'Save change',
-          apply: () => {
-            const out = save()
-            return { summary: out.summary, show: out.show, undo: out.undo }
-          },
-        },
-      }
-    }
-    return save()
+      return writeOut(restore, p.id, `Replaced workout ${r.slot} in week ${r.week} of ${p.name} with "${r.workout.name}"`, { week: r.week, slot: r.slot, workout: r.workout.name })
+    })
+  },
+
+  'programs.add_workout'(o) {
+    const p = mustProgram(o.program_id)
+    return liveGuard(p, `Add "${o.workout.name}" to week ${o.week}?`, () => {
+      const restore = ops().capture(pidsOf(p))
+      const r = ops().addWorkout(o)
+      return writeOut(restore, p.id, `Added "${r.workout.name}" to week ${r.week} of ${p.name}`, { week: r.week, slot: r.slot, workout: r.workout.name })
+    })
   },
 
   'programs.copy_week'(o) {
@@ -332,6 +373,9 @@ export const coachConfirm = {
       mustCoach(cid)
     } else if (!kid) throw new Error('Pass the class_id to assign this program to.')
     const who = cid ? M().person(cid).name : (ops().classes().find((c) => c.class_id === kid) || {}).name || kid
+    const gap = ops().counts(p.id).weeks_without_workouts
+    if (gap.length) throw new Error(`Week ${gap.join(', ')} of "${p.name}" has no workouts. Write every week before assigning.`)
+    if (o.start && o.start < today()) throw new Error(`${o.start} is in the past. Propose today (${today()}) or a later date.`)
     const start = o.start || null
     return {
       title: `Assign "${p.name}" to ${who}? It goes live${start ? ` on ${start}` : ' next Monday'} and shows on their Coaching card.`,
