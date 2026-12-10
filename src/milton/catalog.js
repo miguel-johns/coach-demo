@@ -14,6 +14,26 @@ const date = z
 const contactId = z.string().describe('A contact id from contacts.search, never a name')
 const bookingId = z.string().describe('The booking id from contacts.get or schedule.list_sessions')
 
+/* Every screen Milton can open. Covers each Home card, plus home, settings and the CRM tabs. */
+export const SCREENS = [
+  'home',
+  'schedule',
+  'inbox',
+  'crm',
+  'crm/pipeline',
+  'crm/workflows',
+  'clients',
+  'studio',
+  'workouts',
+  'services',
+  'payments',
+  'team',
+  'library',
+  'customize',
+  'settings',
+]
+const screen = z.enum(SCREENS)
+
 export const TOOLS = [
   {
     name: 'contacts.search',
@@ -335,10 +355,10 @@ export const TOOLS = [
     tier: 'always',
     label: 'Could not do',
     description:
-      'Call this whenever the owner asks for something no tool can do. It logs the request and opens the screen where the owner can do it themselves. Then say you cannot do it yet and name that screen.',
+      'Call this whenever the owner asks for something no tool can do. It logs the request and tries to open the screen where the owner can do it themselves. Then say you cannot do it yet and name that screen. Programs are on "workouts" (Workout Builder), exercises on "library".',
     input: z.object({
       request: z.string().describe("The owner's request in their words"),
-      screen: z.string().describe('Where they can do it, like "schedule", "pos", "payments", "crm/workflows", "settings"'),
+      screen: screen.describe('The screen where they can do it'),
       contact_id: contactId.optional(),
       reason: z.string().optional().describe('Why no tool fits, for the team. Not shown to the owner.'),
     }),
@@ -405,9 +425,7 @@ export const TOOLS = [
     label: 'Opened a screen',
     description: 'Take the owner to a screen, a person, or a workflow.',
     input: z.object({
-      screen: z
-        .enum(['home', 'schedule', 'inbox', 'crm', 'crm/pipeline', 'crm/workflows', 'clients', 'services', 'payments', 'team', 'settings'])
-        .optional(),
+      screen: screen.optional(),
       contact_id: contactId.optional(),
       workflow_id: z.string().optional(),
       date: date.optional().describe('For schedule, the day to show'),
