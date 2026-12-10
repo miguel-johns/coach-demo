@@ -31,6 +31,11 @@ Navigation, filters, tabs, copy and close buttons are not listed.
 | Add contact | contacts.create |
 | Edit / Save status / Move to stage | contacts.update |
 | Details card: Edit, Add phone / email / birthday / emergency contact, Save changes | contacts.update_details |
+| Household card / page: Create a household, Edit, Add a person, Change payer, Save | households.save |
+| Add to a household | households.add_member |
+| Household page row menu: Remove from household | households.remove_member |
+| Move credits (Household card, household page, package row) | households.move_credits |
+| Household page row menu: Open record | ui.open |
 | Note / Add a note for the next coach | contacts.add_note |
 | Import contacts | contacts.import |
 | Merge duplicates / Not the same person | `contacts.list_duplicates`, `contacts.merge` (confirm); Not the same person missing |

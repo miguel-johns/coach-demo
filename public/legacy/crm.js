@@ -169,7 +169,7 @@
     top:function(r){var t=r.tab||"contacts"; if(t==="documents") return M.docs.top(); return t==="funnels"&&!st.fid?["fnew","New funnel"]:(t==="workflows"&&!st.wid?["wfnew","New workflow",""]:null)},
     render:function(r){
       var t=r.tab||"contacts";
-      if(t==="contacts") return r.id&&M.person(r.id)?M.recordHTML(M.person(r.id)):contactsHTML();
+      if(t==="contacts") return r.id&&M.person(r.id)?(r.hh?M.hh.pageHTML(M.person(r.id)):M.recordHTML(M.person(r.id))):contactsHTML();
       var h=t==="pipeline"?pipelineHTML():(t==="funnels"?funnelsHTML():(t==="workflows"?workflowsHTML():(t==="documents"?M.docs.html():settingsHTML())));
       if(t==="funnels"&&st.fmenu) h='<div class="pswrap" style="display:block;height:0"><span class="menu" style="top:-8px">'+M.fnewTypes.map(function(x){return '<button data-act="fbnew" data-id="'+x[0]+'"><b>'+x[0]+'</b><span class="m">'+x[1]+'</span></button>'}).join("")+'</span></div>'+h;
       return h;
