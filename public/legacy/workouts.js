@@ -36,397 +36,639 @@
   ].filter(Boolean);
   var TEMPLATES=[{id:"tp1",name:"Beginner Full Body, 3 days",type:"Private",goal:"Three full body days for someone new to lifting.",weeks:[{days:[simple("Day 1",[mkEx("Goblet squat",3,10,"reps",25),mkEx("Dumbbell bench press",3,8,"reps",20),mkEx("Seated cable row",3,10,"reps",50),mkEx("Plank",3,30,"s")]),null,simple("Day 2",[mkEx("Trap bar deadlift",3,5,"reps",95),mkEx("Push-up",3,8),mkEx("Lat pulldown",3,10,"reps",70),mkEx("Dead bug",3,8,"reps",null,{side:true})]),null,simple("Day 3",[mkEx("Split squat",3,8,"reps",15,{side:true}),mkEx("Landmine press",3,8,"reps",25,{side:true}),mkEx("Dumbbell row",3,10,"reps",25,{side:true}),mkEx("Farmer carry",3,40,"yd",30)]),null,null]}]},
     {id:"tp2",name:"Upper and Lower, 4 days",type:"Private",goal:"Two upper and two lower days a week.",weeks:[{days:[simple("Lower 1",[mkEx("Back squat",4,5,"reps",135),mkEx("Romanian deadlift",3,8,"reps",95)]),simple("Upper 1",[mkEx("Bench press",4,5,"reps",115),mkEx("Dumbbell row",3,10,"reps",40,{side:true})]),null,simple("Lower 2",[mkEx("Deadlift",3,5,"reps",155),mkEx("Split squat",3,8,"reps",25,{side:true})]),simple("Upper 2",[mkEx("Overhead press",3,8,"reps",65),mkEx("Pull-up",3,6)]),null,null]}]}];
-  DB.PROGS=PROGS;
-  var st={type:"All",client:"",week:0,day:null,view:"week",sel:{},edit:null,menu:null,q:"",cat:"All",recent:[],swap:null,neu:null,copy:null,asg:null};
-  function prog(id){return PROGS.filter(function(p){return p.id===id})[0]||TEMPLATES.filter(function(p){return p.id===id})[0]}
-  function cur(){return prog(M.route.id)}
-  function perWeek(p){return p.weeks[0].days.filter(Boolean).length}
-  function flat(w){var o=[]; (w.items||[]).forEach(function(i){ if(i.g) i.items.forEach(function(x){o.push(x)}); else o.push(i)}); return o}
-  function totals(w){var ex=flat(w), sets=0, secs=0; (w.items||[]).forEach(function(i){ if(i.g){i.items.forEach(function(x){var s=(+x.sets||0)*i.rounds; sets+=s; secs+=s*40}); secs+=i.rounds*(+i.rest||0)} else {var s=+i.sets||0; sets+=s; secs+=s*(45+(+i.rest||0))} }); return {n:ex.length,sets:sets,mins:Math.max(5,Math.round(secs/60/5)*5)}}
-  function rest(s){return !s?"no rest":(s%60===0?(s/60)+" min":(s<60?s+" sec":Math.floor(s/60)+" min "+(s%60)+" sec"))}
-  function has(v){return v!==""&&v!=null}
-  function isUnset(e){return !has(e.target)}
-  function rx(e){var u=e.unit||"reps", lk=e.loadKind, t=e.perSet?e.perSet.map(function(x){return x[0]}).join(", ")+" "+u:(has(e.sets)?e.sets+" × ":"")+e.target+" "+u; t+=e.side?" each side":"";
-    var l; if(e.perSet){var ls=e.perSet.map(function(x){return x[1]}).filter(has); l=ls.length?ls.join(", ")+(lk==="Weight"?" lb":""):""} else l=lk==="Weight"?(has(e.load)?e.load+" lb":""):(lk==="% 1RM"?(has(e.load)?e.load+"% of 1RM":""):(lk==="RPE"?(has(e.load)?"RPE "+e.load:""):(lk==="Bodyweight"?"bodyweight":"")));
-    return t+(l?" · "+l:"")+(e.note?" · "+e.note:"")+(e.tempo?" · tempo "+e.tempo:"")+(+e.rest?" · rest "+rest(+e.rest):"")}
-  function tchip(t){return '<span class="chip '+(t==="Group"?"mist":(t==="Semi"?"":"solid"))+'">'+(t==="Semi"?"Semi-private":t)+'</span>'}
-  function schip(s){return '<span class="chip '+(s==="Active"?"ok":(s==="Draft"?"mist":""))+'">'+(s==="Active"?"Live":s)+'</span>'}
 
-  /* ---------- the list ---------- */
-  function listHTML(tab){
-    if(tab==="templates") return '<section class="card">'+TEMPLATES.map(function(t){return '<div class="row"><div class="what"><div class="t">'+esc(t.name)+" "+tchip(t.type)+'</div><div class="m">'+esc(t.goal)+" "+M.plural(t.weeks.length,"week")+", "+perWeek(t)+' days a week.</div></div><div class="acts"><button class="btn sm" data-act="wnew" data-id="'+t.id+'">Use template</button><button class="btn sm quiet" data-act="wopen" data-id="'+t.id+'">Open</button></div></div>'}).join("")+'</section>';
-    var S={active:"Active",drafts:"Draft",archived:"Archived"}[tab], names=[]; PROGS.forEach(function(p){p.clients.forEach(function(c){ if(names.indexOf(c)<0) names.push(c) })});
-    var L=PROGS.filter(function(p){return p.status===S&&(st.type==="All"||p.type===st.type)&&(!st.client||p.clients.indexOf(st.client)>=0)});
-    return '<div class="rbar" style="margin-bottom:12px"><div class="seg">'+["All","Private","Semi","Group"].map(function(t){return '<button data-act="wtype" data-id="'+t+'" aria-pressed="'+(st.type===t)+'">'+(t==="Semi"?"Semi-private":t)+'</button>'}).join("")+'</div><span class="sp"></span><button class="btn sm" data-act="panel" data-id="wsess">Start a session</button><select class="csel" data-wclient="1" aria-label="Show one client\'s programs"><option value="">All clients</option>'+names.sort().map(function(n){return '<option'+(st.client===n?" selected":"")+'>'+esc(n)+'</option>'}).join("")+'</select></div><section class="card flush"><div class="tw" style="border-top:0"><table class="pin"><thead><tr><th>Program</th><th>Type</th><th>For</th><th>Length</th><th>Days a week</th><th>Coach</th><th>Status</th><th></th></tr></thead><tbody>'+(L.map(function(p){return '<tr class="go" data-act="wopen" data-id="'+p.id+'"><td><b>'+esc(p.name)+'</b></td><td>'+tchip(p.type)+'</td><td>'+(p.type==="Private"?esc(p.clients[0]||"Not assigned yet"):(p.clients.length?p.clients.length+" enrolled"+(p.cap?", room for "+p.cap:""):"Not assigned yet"))+'</td><td>'+M.plural(p.weeks.length,"week")+'</td><td>'+perWeek(p)+'</td><td>'+esc(p.coach||"None yet")+'</td><td>'+schip(p.status)+'</td><td><div class="ract"><button class="btn sm quiet" data-act="wopen" data-id="'+p.id+'">Open</button></div></td></tr>'}).join("")||'<tr><td colspan="8"><div class="none">'+(tab==="drafts"?"No drafts. Start one with New program.":"No programs here.")+'</div></td></tr>')+'</tbody></table></div></section>';
-  }
-  /* ---------- the builder ---------- */
-  function exRow(e,p,di,inGroup){
-    var open=st.edit===e.uid, un=isUnset(e), sid="wbsw-"+e.uid;
-    var h='<div class="wb-ex'+(open?" on":"")+'" data-drop="e:'+e.uid+'" data-uid="'+e.uid+'">'+grip("e:"+e.uid,"Drag to move this exercise")+(inGroup?'':'<input type="checkbox" class="pick" data-wsel="'+e.uid+'"'+(st.sel[e.uid]?" checked":"")+' aria-label="Select '+esc(e.name)+'">')+'<div class="what"><div class="wb-nm"><input id="'+sid+'" class="wb-exname" data-addin="swap:'+e.uid+'" value="'+esc(e.name)+'" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="'+sid+'-l" aria-label="'+esc(e.name)+'. Type to swap the exercise"><div class="wb-ac" id="'+sid+'-l" role="listbox" aria-label="Matching exercises" hidden></div></div>'+tagHTML(e.name)+'</div><button class="wb-rxc'+(un?" unset":"")+'" data-act="wedit" data-id="'+e.uid+'" aria-expanded="'+open+'" aria-label="'+(un?"Set target for ":"Edit prescription for ")+esc(e.name)+'">'+(un?"Set target":esc(rx(e)))+'</button><button class="wb-rmx" data-act="wrm" data-id="'+e.uid+'" aria-label="Remove '+esc(e.name)+'">&times;</button></div>';
-    if(open){
-      var units={Reps:["reps"],Time:["s","min"],Distance:["yd","m"],Calories:["cal"]}[e.measure];
-      h+='<div class="wb-rx"><div class="field"><label>Measure by</label><div class="seg">'+["Reps","Time","Distance","Calories"].map(function(m){return '<button data-act="wrxm" data-id="'+m+'" aria-pressed="'+(e.measure===m)+'">'+m+'</button>'}).join("")+'</div></div><div class="wb-rxg"><div class="field"><label for="rxSets">Sets</label><input id="rxSets" type="number" min="1" value="'+e.sets+'"></div><div class="field"><label for="rxT">Target</label><input id="rxT" type="number" min="1" value="'+e.target+'" placeholder="Not set"'+(e.perSet?" disabled":"")+'></div><div class="field"><label for="rxU">Unit</label><select id="rxU" data-wrx="unit">'+units.map(function(u){return '<option'+(e.unit===u?" selected":"")+'>'+u+'</option>'}).join("")+'</select></div><div class="field"><label for="rxLK">Load</label><select id="rxLK" data-wrx="loadKind">'+["None","Weight","% 1RM","RPE","Bodyweight"].map(function(u){return '<option'+((e.loadKind||"None")===u?" selected":"")+'>'+u+'</option>'}).join("")+'</select></div>'+(e.loadKind==="Bodyweight"||!e.loadKind||e.loadKind==="None"?"":'<div class="field"><label for="rxL">'+(e.loadKind==="Weight"?"Weight, lb":(e.loadKind==="RPE"?"RPE, 1 to 10":"Percent"))+'</label><input id="rxL" type="number" value="'+esc(e.load)+'"'+(e.perSet?" disabled":"")+'></div>')+'<div class="field"><label for="rxTempo">Tempo</label><input id="rxTempo" value="'+esc(e.tempo)+'" placeholder="3-1-1"></div><div class="field"><label for="rxRest">Rest, seconds</label><input id="rxRest" type="number" min="0" step="15" value="'+(has(e.rest)?e.rest:"")+'" placeholder="None"></div></div><div class="rbar" style="margin-top:8px"><button class="sw" role="switch" data-act="wrxside" aria-checked="'+!!e.side+'" aria-label="Per side"></button><span>Per side</span><span style="width:12px"></span><button class="sw" role="switch" data-act="wrxper" aria-checked="'+!!e.perSet+'" aria-label="Different reps or load per set"></button><span>Different reps or load per set</span></div>';
-      if(e.perSet) h+='<div class="wb-sets">'+e.perSet.map(function(s,i){return '<div><span class="m">Set '+(i+1)+'</span><input class="fld" type="number" data-wps="'+i+':0" value="'+s[0]+'" aria-label="Set '+(i+1)+" "+e.unit+'"><input class="fld" type="number" data-wps="'+i+':1" value="'+esc(s[1])+'" aria-label="Set '+(i+1)+' load" placeholder="load"></div>'}).join("")+'</div>';
-      h+='<div class="rbar" style="margin-top:10px"><button class="btn sm pri" data-act="wedit" data-id="'+e.uid+'">Done</button></div></div>';
-    }
-    return h;
-  }
-  function dayView(p,w,di,full){
-    var d=w.days[di], t=totals(d), nsel=Object.keys(st.sel).filter(function(k){return st.sel[k]}).length, live=p.status==="Active";
-    var lab=colLabel(p,w,di);
-    var letter=LET[order(w).indexOf(di)]||"", showDay=layout(p)==="days"||(p.clients&&p.clients.length>0), menu=st.menu==="wday", canRun=p.status==="Active"&&p.clients.length;
-    var h='<section class="wb-col wb-open'+(full?" wb-full":"")+'" data-drop="w:'+di+'" aria-label="'+esc(lab)+', open for editing"><div class="wb-wh">'+grip("w:"+di,"Drag to move this workout")+'<span class="wb-letter" aria-hidden="true">'+letter+'</span><input id="wbName" class="wb-wname" value="'+esc(d.name)+'" aria-label="Workout name" autocomplete="off">'+(showDay?'<span class="wb-wday">'+DAYS[di]+'</span>':"")+(full?"":'<button class="btn sm" data-act="wclose">Close</button>')+'<span class="pswrap"><button class="btn sm quiet wb-dots" data-act="wmenu" data-id="wday" aria-label="Workout options" aria-haspopup="menu" aria-expanded="'+menu+'">&middot;&middot;&middot;</button>'+(menu?'<span class="menu" role="menu">'+(canRun?'<button role="menuitem" data-act="wrun" data-id="'+di+'"><b>Start this workout</b></button>':"")+'<button role="menuitem" data-act="wdupday"><b>Duplicate workout</b></button><button role="menuitem" data-act="wallweeks"><b>Copy to all weeks</b></button><button role="menuitem" data-act="wpaste"><b>Paste workout</b></button><button role="menuitem" class="wb-danger" data-act="wrmday"><b>Remove workout</b></button></span>':"")+'</span></div><div class="wb-ed">';
-    h+=nsel>1?'<div class="wb-grow"><select class="csel" data-wgroup="1" aria-label="Group the selected exercises"><option value="">Group '+nsel+' as</option>'+["Group","Warm-Up","Superset","Circuit","Giant Set","AMRAP","EMOM","Cool-Down"].map(function(k){return '<option>'+k+'</option>'}).join("")+'</select></div>':(d.items.filter(function(i){return !i.g}).length>1?'<div class="wb-grow m">Tick two or more to group them.</div>':"");
-    if(!d.items.length) h+='<div class="none">Nothing here yet. Type an exercise below or paste a workout.</div>';
-    d.items.forEach(function(it){
-      if(!it.g){h+=exRow(it,p,di,false); return}
-      h+='<div class="wb-group" data-drop="g:'+it.uid+'"><div class="wb-gh">'+grip("g:"+it.uid,"Drag to move this group")+'<span class="chip mist">'+it.kind+'</span><input class="fld" style="flex:1 1 120px;width:auto" data-wg="'+it.uid+':name" value="'+esc(it.name)+'" aria-label="Group name"><label class="m">Rounds <input class="fld" type="number" min="1" style="width:60px" data-wg="'+it.uid+':rounds" value="'+it.rounds+'"></label><label class="m">Rest between, sec <input class="fld" type="number" min="0" step="15" style="width:70px" data-wg="'+it.uid+':rest" value="'+it.rest+'"></label><button class="sw" role="switch" data-act="whold" data-id="'+it.uid+'" aria-checked="'+!!it.hold+'" aria-label="Hold when copying with progression"></button><span class="m">Hold</span><button class="btn sm quiet" data-act="wungroup" data-id="'+it.uid+'">Ungroup</button><button class="btn sm quiet" data-act="wmove" data-id="'+it.uid+':-1" aria-label="Move group up">&#8593;</button><button class="btn sm quiet" data-act="wmove" data-id="'+it.uid+':1" aria-label="Move group down">&#8595;</button></div>'+it.items.map(function(e){return exRow(e,p,di,true)}).join("")+'<div class="wb-addrow">'+addBox("g:"+it.uid,"Add exercise to this group")+'</div></div>'});
-    h+='<div class="wb-addrow">'+addBox("day","Add exercise","Add exercise, like Bench press 3x10")+'</div>';
-    h+='<div class="wb-quick" role="group" aria-label="Add a group">'+["Warm-Up","Superset","Circuit","EMOM"].map(function(k){return '<button class="btn sm" data-act="wqg" data-id="'+k+'">+ '+k+'</button>'}).join("")+'<button class="btn sm" data-act="wpaste">Paste workout</button></div>';
-    h+='<div class="wb-stats">'+M.plural(t.n,"exercise")+" · "+t.sets+" total sets · about "+t.mins+' min</div>';
-    h+=(live?'<div class="m" style="margin-top:6px">This program is live. Changes save as you make them and show in the client\'s app.</div>':"")+'</div></section>';
-    return h;
-  }
-  function resHTML(R){return R.length?R.slice(0,40).map(function(x){return '<button data-act="wadd" data-id="'+x.id+'"><b>'+esc(x.name)+(x.custom?' <span class="wb-tag cus">Custom</span>':"")+'</b><span class="m">'+x.move+" · "+x.sets+" × "+x.target+(x.unit==="reps"?"":" "+x.unit)+'</span></button>'}).join(""):'<div class="m" style="padding:10px 4px">'+(st.cat==="Recent"?"Nothing added yet in this session.":"No exercise matches. Add it in Library.")+'</div>'}
-  function builderHTML(p){
-    var tpl=p.id.indexOf("tp")===0, w=p.weeks[Math.min(st.week,p.weeks.length-1)]; if(st.week>=p.weeks.length) st.week=p.weeks.length-1;
-    var h='<button class="backl" data-act="wopen" data-id="">&#8249; All programs</button><section class="card"><div class="ch" style="margin:0"><div style="flex:1 1 260px;min-width:0"><input class="wb-title" id="wbTitle" value="'+esc(p.name)+'" aria-label="Program name"><div class="rbar" style="margin-top:6px">'+(tpl?tchip(p.type)+'<span class="chip">Template</span>':schip(p.status))+'<span class="m">'+(p.clients&&p.clients.length?esc(p.type==="Private"?p.clients[0]:p.clients.length+" enrolled")+(p.start?" · started "+DB.CP.f.sd(p.start):""):"Not assigned yet")+" · "+M.plural(p.weeks.length,"week")+", "+M.plural(perWeek(p),"day")+' a week</span></div></div><div class="acts">'+(tpl?'<button class="btn hl" data-act="wnew" data-id="'+p.id+'">Use template</button>':(p.status!=="Archived"?'<button class="btn pri" data-act="wassign">'+esc(asgLabel(p))+'</button>':"")+(p.status==="Active"&&p.clients.length?'<button class="btn hl" data-act="wrun" data-id="">Start workout</button>':"")+(p.pid?'<button class="btn sm" data-act="clopen" data-id="'+p.pid+'">Open client</button>':"")+'<button class="btn sm" data-act="wtemplate">Save as template</button><button class="btn sm quiet" data-act="warch">'+(p.status==="Archived"?"Make it a draft again":"Archive")+'</button>')+'</div></div><div class="rbar wb-hrow">'+(tpl?"":typeCtl(p))+'<span class="sp"></span>'+layCtl(p)+'</div>'+(st.typeBlock?'<div class="warnbox wb-tblock" role="alert"><span>'+esc(st.typeBlock)+'</span><button class="btn sm" data-act="wassign">Open Assign</button></div>':"")+'</section>';
-    var ws=p.start?M.addDays(p.start,7*st.week):null, dview=st.view==="day";
-    h+='<div class="wb-wbar"><div class="wb-wpills" role="group" aria-label="Weeks">'+p.weeks.map(function(x,i){return '<button data-act="wweek" data-id="'+i+'" aria-pressed="'+(i===st.week)+'" aria-label="Week '+(i+1)+'">'+(i+1)+'</button>'}).join("")+'<button class="wb-wadd" data-act="waddweek">+ Week</button></div><span class="m wb-winfo">Week '+(st.week+1)+" of "+p.weeks.length+(ws?" · "+DB.CP.f.sd(ws)+" to "+DB.CP.f.sd(M.addDays(ws,6)):" · dates appear once assigned")+'</span><span class="sp"></span><div class="wb-fill pills" role="group" aria-label="View"><button data-act="wview" data-id="week" aria-pressed="'+!dview+'">Week</button><button data-act="wview" data-id="day" aria-pressed="'+dview+'">Day</button></div><button class="btn sm" data-act="wcopyweek">Copy week</button></div>';
-    if(st.day!=null&&!w.days[st.day]) st.day=null;
-    var rot=layout(p)==="rotation", open=st.day!=null, cols=[], widths=[];
-    if(dview){var seq=(rot?order(w):[0,1,2,3,4,5,6]).filter(function(i){return w.days[i]});
-      if(!seq.length){h+='<div class="wb-col wb-addcol wb-dempty"><span class="m">No workouts in week '+(st.week+1)+' yet.</span><button class="btn sm" data-act="waddrot">Add workout</button></div>'; return '<div class="wb-root">'+h+'</div>'}
-      if(st.day==null||seq.indexOf(st.day)<0) st.day=seq[0];
-      var k=seq.indexOf(st.day), pv=seq[k-1], nx=seq[k+1];
-      h+='<div class="wb-dnav"><button class="btn sm" data-act="wday" data-id="'+(pv==null?"":pv)+'"'+(pv==null?" disabled":"")+'>&#8249; Previous</button><span class="m">Workout '+(k+1)+' of '+seq.length+'</span><button class="btn sm" data-act="wday" data-id="'+(nx==null?"":nx)+'"'+(nx==null?" disabled":"")+'>Next &#8250;</button><button class="btn sm quiet" data-act="waddrot">Add workout</button></div>'+dayView(p,w,st.day,true);
-      return '<div class="wb-root">'+h+'</div>'}
-    (rot?order(w):[0,1,2,3,4,5,6]).forEach(function(i){var d=w.days[i];
-      if(!d){cols.push('<div class="wb-col wb-rest" data-drop="r:'+i+'"><div class="k">'+DAYS[i]+'</div><div class="m">Rest</div><button class="btn sm" data-act="waddday" data-id="'+i+'" aria-label="Add a workout on '+DAYS[i]+'">'+(open?"Add":"Add workout")+'</button></div>'); widths.push(open?"minmax(64px,.45fr)":"minmax(96px,1fr)"); return}
-      if(i===st.day){cols.push(dayView(p,w,i)); widths.push("minmax(380px,3fr)")} else {cols.push(sumCol(p,w,i)); widths.push(open?"minmax(108px,.8fr)":"minmax(120px,1fr)")}
-    });
-    if(rot){var n=order(w).length; cols.push('<div class="wb-col wb-addcol" data-drop="n:">'+(n<7?'<button class="btn sm" data-act="waddrot">Add workout</button><span class="m">Next in the rotation: '+LET[n]+'</span>':'<span class="m">A week holds up to 7 workouts.</span>')+'</div>'); widths.push(open?"minmax(84px,.5fr)":(n?"minmax(130px,.8fr)":"minmax(220px,1fr)"))}
-    h+='<div class="wb-week'+(open?" has-open":"")+'" style="--wbcols:'+widths.join(" ")+'">'+cols.join("")+'</div>';
-    return '<div class="wb-root">'+h+'</div>';
-  }
-  /* ---------- layout, summaries, type ---------- */
-  var LET="ABCDEFG", TYPES=[["Private","Private"],["Semi","Semi-private"],["Group","Group"]], TNAME={Private:"Private",Semi:"Semi-private",Group:"Group"};
-  function layout(p){return p.layout||"rotation"}
-  function order(w){var o=(w.rot||[]).filter(function(i,k,a){return w.days[i]&&a.indexOf(i)===k}); w.days.forEach(function(d,i){ if(d&&o.indexOf(i)<0) o.push(i)}); w.rot=o; return o}
-  function colLabel(p,w,di){return layout(p)==="rotation"?"Workout "+LET[order(w).indexOf(di)]:DAYS[di]}
-  function nextLetter(w){var used=w.days.filter(Boolean).map(function(d){var m=/^Workout ([A-G])\b/.exec(d.name); return m&&m[1]}), pos=LET[order(w).length]; if(pos&&used.indexOf(pos)<0) return pos; for(var i=0;i<7;i++) if(used.indexOf(LET[i])<0) return LET[i]; return ""}
-  function freeDay(w){var o=order(w), last=o.length?Math.max.apply(null,o):-1, i; for(i=last+1;i<7;i++) if(!w.days[i]) return i; for(i=0;i<7;i++) if(!w.days[i]) return i; return -1}
-  function newDay(w,i,items){w.days[i]={name:("Workout "+nextLetter(w)).trim(),items:items||[]}; order(w); return w.days[i]}
-  function grip(ref,label){return '<span class="wb-grip" draggable="true" data-drag="'+ref+'" title="'+esc(label)+'" aria-hidden="true"></span>'}
-  function sumRx(e,inG){ if(isUnset(e)) return '<span class="wb-unset">Set target</span>'; var u=e.unit==="reps"?(inG||!has(e.sets)?" reps":""):" "+e.unit; return esc((inG||!has(e.sets)?"":e.sets+" × ")+e.target+u)}
-  function sumItem(it){ if(it.g) return '<span class="wb-sg"><span class="k">'+esc(it.name||it.kind)+" · "+it.rounds+(it.rounds===1?" round":" rounds")+'</span>'+it.items.map(function(x){return '<span class="wb-si"><span>'+esc(x.name)+'</span><i>'+sumRx(x,true)+'</i></span>'}).join("")+'</span>'; return '<span class="wb-si"><span>'+esc(it.name)+'</span><i>'+sumRx(it)+'</i></span>'}
-  function sumCol(p,w,i){var d=w.days[i], t=totals(d), lab=colLabel(p,w,i);
-    return '<div class="wb-col wb-sum" data-drop="w:'+i+'"><div class="wb-colh">'+grip("w:"+i,"Drag to move this workout")+'<span class="k">'+esc(lab)+'</span></div><button class="wb-sumb" data-act="wday" data-id="'+i+'" aria-label="Open '+esc(d.name)+' to edit"><b>'+esc(d.name)+'</b><span class="m">'+M.plural(t.n,"exercise")+" · about "+t.mins+' min</span><span class="wb-list">'+(d.items.length?d.items.map(sumItem).join(""):'<span class="m">No exercises yet</span>')+'</span></button></div>'}
-  function capOf(p,t){return t==="Private"?1:(p.type===t&&p.cap?p.cap:(t==="Semi"?4:20))}
-  function asgLabel(p){var n=p.clients.length; if(!n) return "Assign"; if(n===1) return "Assigned to "+p.clients[0]; return n+" of "+capOf(p,p.type)+" assigned"}
-  function pills(lbl,act,opts,on){return '<div class="wb-ctl"><span class="k">'+lbl+'</span><div class="pills" role="group" aria-label="'+lbl+'">'+opts.map(function(o){return '<button data-act="'+act+'" data-id="'+o[0]+'" aria-pressed="'+(on===o[0])+'">'+o[1]+'</button>'}).join("")+'</div></div>'}
-  function typeCtl(p){return pills("Type","wsettype",TYPES,p.type)}
-  function layCtl(p){return pills("Layout","wlayout",[["rotation","Rotation A·B·C"],["days","Set days"]],layout(p))}
-  /* ---------- typed adding, custom movements, paste ---------- */
-  var ALIAS={db:"dumbbell",bb:"barbell",kb:"kettlebell",rdl:"romanian deadlift",ohp:"overhead press"};
-  function splitRx(s){s=String(s||"").trim(); var m=/^(.+?)[\s,]+(\d+)\s*x\s*(\d+)\s*([a-z]*)$/i.exec(s); return m?{name:m[1].trim(),sets:+m[2],target:+m[3],u:m[4].toLowerCase()}:{name:s}}
-  function unitFrom(u){return u==="s"||u==="sec"?"s":(u==="min"||u==="yd"||u==="m"||u==="cal"?u:"reps")}
-  function matches(q){var t=q.toLowerCase().split(/\s+/).filter(Boolean).map(function(x){return ALIAS[x]||x}); if(!t.length) return [];
-    return DB.EX.filter(function(x){var n=x.name.toLowerCase(); return x.status!=="Archived"&&t.every(function(w){return n.indexOf(w)>=0})}).sort(function(a,b){var s=t.join(" "), ia=a.name.toLowerCase().indexOf(s)===0?0:1, ib=b.name.toLowerCase().indexOf(s)===0?0:1; return ia-ib||a.name.localeCompare(b.name)}).slice(0,7)}
-  function nice(s){return s===s.toLowerCase()?s.charAt(0).toUpperCase()+s.slice(1):s}
-  function newMove(name){var x={id:"xc"+(++uid),name:name,move:"Custom",cat:"Other",equip:"Not set",muscles:"Not set",sets:3,target:10,unit:"reps",video:false,status:"Active",why:"",source:"Your gym",cues:"",custom:true,fresh:true,updated:TODAY}; DB.EX.push(x); return x}
-  function ensureDef(nm,news){var d=exDef(nm); if(d) return d; d=newMove(nice(nm)); if(news) news.push(d.name); return d}
-  function mkFrom(nm,r,news){var d=ensureDef(nm,news), e; if(r.sets){e=mkEx(d.name,r.sets,r.target,r.u?unitFrom(r.u):d.unit)} else {e=mkEx(d.name,0,0,d.unit); e.sets=""; e.target=""} e.loadKind="None"; e.load=""; e.rest=""; e.tempo=""; return e}
-  function tagHTML(name){var d=exDef(name); return d&&d.custom?'<button class="wb-tag '+(d.fresh?"new":"cus")+'" data-act="wmvopen" data-id="'+d.id+'" aria-label="'+(d.fresh?"New movement. Add details for ":"Custom movement. Edit details for ")+esc(d.name)+'">'+(d.fresh?"New":"Custom")+'</button>':""}
-  function addBox(where,label,ph){var id="wbadd-"+where.replace(/[^a-z0-9]/gi,"");
-    return '<div class="wb-addbox"><input id="'+id+'" class="fld wb-addin" data-addin="'+where+'" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="'+id+'-l" aria-label="'+esc(label)+'" placeholder="'+esc(ph||label)+'"><div class="wb-ac" id="'+id+'-l" role="listbox" aria-label="Matching exercises" hidden></div></div>'}
-  var GROUPWORD=/superset|circuit|emom|amrap|warm|cool|giant|round|rest/i;
-  function parsePaste(text,news){
-    var L=String(text||"").split("\n").map(function(s){return s.trim()}), out=[], g=null, child=null, i;
-    var rxOnly=function(s){return /^\d+\s*x\s*\d+\s*[a-z]*$/i.test(s||"")}, hasRx=function(s){return /\d+\s*x\s*\d+|\d+\s*rounds?/i.test(s||"")};
-    for(i=0;i<L.length;i++){var s=L[i];
-      if(!s){g=null; continue}
-      if(rxOnly(s)) continue;
-      if(rxOnly(L[i+1])){var r=splitRx(s+" "+L[i+1].replace(/\s+/g,"")), e=mkFrom(r.name,r,news); if(g){e.sets=1; e.rest=0; g.items.push(e)} else out.push(e); continue}
-      if(hasRx(s)){var m=/^(.*?)\s*(\d.*)$/.exec(s), head=(m?m[1]:s).replace(/[-–:·,]+$/,"").trim(), tail=m?m[2]:"", nx=L[i+1];
-        if(GROUPWORD.test(s)||(nx&&!hasRx(nx)&&!rxOnly(L[i+2]))){var h=head.toLowerCase();
-          var sx=/(\d+)\s*x\s*(\d+)/i.exec(tail), rd=/(\d+)\s*rounds?/i.exec(tail), rs=/(\d+)\s*s(?:ec)?\s*rest/i.exec(tail), tm=!rs&&/(\d+)\s*s(?:ec)?\b/i.exec(tail);
-          var kind=/superset/.test(h)?"Superset":/emom/.test(h)?"EMOM":/warm/.test(h)?"Warm-Up":/circuit/.test(h)?"Circuit":/amrap/.test(h)?"AMRAP":/giant/.test(h)?"Giant Set":/cool/.test(h)?"Cool-Down":"Group";
-          child=sx?{sets:1,target:+sx[2],u:""}:(tm?{sets:1,target:+tm[1],u:"s"}:null);
-          g={uid:"g"+(++uid),g:true,kind:kind,name:head&&h!==kind.toLowerCase()?head:kind,rounds:sx?+sx[1]:(rd?+rd[1]:3),rest:rs?+rs[1]:0,hold:false,items:[]}; out.push(g); continue}
-      }
-      var r2=splitRx(s);
-      if(g){var e2=r2.sets?mkFrom(r2.name,{sets:1,target:r2.target,u:r2.u},news):mkFrom(r2.name,child||{},news); e2.sets=1; e2.rest=0; g.items.push(e2); continue}
-      out.push(mkFrom(r2.name,r2,news))}
-    return out.filter(function(it){return !it.g||it.items.length})}
-  /* ---------- panels: new, copy, assign ---------- */
-  M.panels.wnew=function(){var n=st.neu; return '<div class="sph"><div><h3>New program</h3><div class="m">Write it first. Decide who gets it when you assign.</div></div>'+M.px+'</div><form class="spb" id="wnewForm"><div class="k">Start from</div><button type="button" class="opt" data-act="wnewfrom" data-id="" aria-pressed="'+(!n.from)+'"><b>A blank program</b><span class="m">Seven rest days, ready for your first workout.</span></button>'+TEMPLATES.map(function(t){return '<button type="button" class="opt" data-act="wnewfrom" data-id="'+t.id+'" aria-pressed="'+(n.from===t.id)+'"><b>'+esc(t.name)+'</b><span class="m">'+esc(t.goal)+'</span></button>'}).join("")+'<div class="field"><label for="wnName">Name</label><input id="wnName" value="'+esc(n.name)+'" autocomplete="off" autofocus><div class="errmsg" id="wnErr" hidden>Give the program a name.</div></div><div class="two"><div class="field"><label for="wnWeeks">Length, in weeks</label><input id="wnWeeks" type="number" min="1" max="52" value="'+n.weeks+'"></div><div class="field"><label>Type</label><div class="pills">'+["Private","Semi","Group"].map(function(t){return '<button type="button" data-act="wnewtype" data-id="'+t+'" aria-pressed="'+(n.type===t)+'">'+(t==="Semi"?"Semi-private":t)+'</button>'}).join("")+'</div></div></div></form><div class="spf"><button class="btn pri" data-act="wnewgo">Create draft</button><button class="btn" data-act="pclose">Cancel</button></div>'};
-  M.panels.wsess=function(){
-    var now=function(p){return p.appts.some(function(a){return a.day==="Today"})}, C=DB.CP.clients().filter(function(p){return DB.CP.progOn(DB.CP.get(p.id),TODAY)}).sort(function(a,b){return (now(b)?1:0)-(now(a)?1:0)||a.name.localeCompare(b.name)});
-    st.sess=st.sess||{};
-    return '<div class="sph"><div><h3>Start a session</h3><div class="m">Pick who is training. Each client opens on their own next workout.</div></div>'+M.px+'</div><div class="spb"><div class="svc" style="margin:0">'+C.map(function(p){var g=DB.CP.progOn(DB.CP.get(p.id),TODAY), a=p.appts.filter(function(x){return x.day==="Today"})[0]; return '<label class="pk"><input type="checkbox" class="pick" data-wsess="'+p.id+'"'+(st.sess[p.id]?" checked":"")+'><span><b style="font-weight:600">'+esc(p.name)+'</b><div class="m">'+esc(g.name)+(a?" · booked today at "+a.time:"")+'</div></span></label>'}).join("")+'</div><div class="m">One client opens full screen. Several open side by side, and you can send each one to a tablet at their rack.</div><div class="k" style="margin-top:6px">Or run a whole group</div>'+PROGS.filter(function(g){return g.status==="Active"&&g.type!=="Private"&&g.clients.length}).map(function(g){return '<button class="opt" data-act="wrungroup" data-id="'+g.id+'"><b>'+esc(g.name)+'</b><span class="m">'+g.clients.length+" enrolled · "+(g.type==="Semi"?"each on their own program":"everyone on the class workout")+'</span></button>'}).join("")+'</div><div class="spf"><button class="btn pri" data-act="wsessgo">Start</button><button class="btn" data-act="pclose">Cancel</button></div>';
-  };
-  M.panels.wcopy=function(){
-    var c=st.copy, p=cur(), body;
-    if(c.kind==="day"){var d=p.weeks[st.week].days[st.day]; body='<div class="m">Copy <b>'+esc(d.name)+'</b> to other days. Days that already have a workout are protected.</div>'+p.weeks.map(function(w,wi){return '<div class="k" style="margin-top:8px">Week '+(wi+1)+'</div><div class="pills">'+DAYS.map(function(dn,di){var taken=!!w.days[di], key=wi+":"+di; return '<button data-act="wcopypick" data-id="'+key+'" aria-pressed="'+!!c.to[key]+'"'+(taken?" disabled":"")+'>'+dn+'</button>'}).join("")+'</div>'}).join("")}
-    else body='<div class="m">Copy week '+(st.week+1)+' to later weeks.</div><div class="pills">'+p.weeks.map(function(w,wi){return wi===st.week?"":'<button data-act="wcopypick" data-id="'+wi+'" aria-pressed="'+!!c.to[wi]+'">Week '+(wi+1)+'</button>'}).join("")+'<button data-act="wcopypick" data-id="new" aria-pressed="'+!!c.to["new"]+'">Add a new week</button></div><div class="m">A week you copy onto is replaced.</div><div class="k" style="margin-top:10px">Automatic progression</div><button class="opt" data-act="wcopyprog" data-id="none" aria-pressed="'+(c.prog==="none")+'"><b>None</b><span class="m">An exact copy.</span></button><button class="opt" data-act="wcopyprog" data-id="rep" aria-pressed="'+(c.prog==="rep")+'"><b>Add 1 rep per set each week</b><span class="m">Only for exercises measured in reps.</span></button><button class="opt" data-act="wcopyprog" data-id="lb" aria-pressed="'+(c.prog==="lb")+'"><b>Add 5 lb each week</b><span class="m">Only for exercises with a weight.</span></button><div class="m">Groups set to Hold stay unchanged.</div>';
-    return '<div class="sph"><div><h3>'+(c.kind==="day"?"Copy workout":"Copy week")+'</h3><div class="m">'+esc(p.name)+'</div></div>'+M.px+'</div><div class="spb">'+body+'</div><div class="spf"><button class="btn pri" data-act="wcopygo">Copy</button><button class="btn" data-act="pclose">Cancel</button></div>';
-  };
-  M.panels.wasg=function(){
-    var a=st.asg, p=cur(), cl=DB.CP.clients();
-    if(a.step===2){var d0=a.start, wk=p.weeks[0]; return '<div class="sph"><div><h3>Review, then publish</h3><div class="m">Nothing reaches a client until you publish.</div></div>'+M.px+'</div><div class="spb"><dl class="vrows"><div><dt>Program</dt><dd>'+esc(p.name)+'</dd></div><div><dt>For</dt><dd>'+esc(a.who.join(", "))+'</dd></div><div><dt>Coach</dt><dd>'+esc(a.coach)+'</dd></div><div><dt>Starts</dt><dd>'+DB.CP.f.wd(d0)+" at "+esc(a.time)+", "+a.mins+' min</dd></div>'+(p.type!=="Private"?'<div><dt>Enrollment</dt><dd>'+a.enroll+'</dd></div>':"")+'</dl><div class="k">Week 1 on real dates</div>'+DAYS.map(function(dn,i){var d=wk.days[i], iso=M.addDays(d0,i-((DB.CP.f.dow(d0)+6)%7)); return d?'<div class="row" style="padding:8px 0"><div class="when" style="flex:0 0 110px"><b>'+DB.CP.f.wd(iso)+'</b></div><div class="what">'+esc(d.name)+'</div></div>':""}).join("")+'</div><div class="spf"><button class="btn pri" data-act="wpublish">Publish</button><button class="btn" data-act="wasgstep" data-id="1">Back</button></div>'}
-    return '<div class="sph"><div><h3>Assign program</h3><div class="m">'+esc(p.name)+'</div></div>'+M.px+'</div><div class="spb"><div class="field"><label>Type</label><div class="pills">'+[["Private","Private 1:1"],["Semi","Semi-private small group"],["Group","Group open class"]].map(function(t){return '<button data-act="wasgtype" data-id="'+t[0]+'" aria-pressed="'+(p.type===t[0])+'">'+t[1]+'</button>'}).join("")+'</div></div><div class="field"><label>'+(p.type==="Private"?"Client":"Clients")+'</label><div class="svc" style="margin:0">'+cl.map(function(c){return '<label class="pk"><input type="'+(p.type==="Private"?"radio":"checkbox")+'" name="wasgwho" class="pick" data-wasg="'+esc(c.name)+'"'+(a.who.indexOf(c.name)>=0?" checked":"")+'><span>'+esc(c.name)+'</span><span class="m">'+esc(c.coach||"Needs a coach")+'</span></label>'}).join("")+'</div></div>'+(p.type!=="Private"?'<div class="field"><label>Enrollment</label><div class="pills">'+["Assigned","Self-enroll"].map(function(t){return '<button data-act="wasgenroll" data-id="'+t+'" aria-pressed="'+(a.enroll===t)+'">'+(t==="Assigned"?"Assigned by the coach":"Clients enroll themselves")+'</button>'}).join("")+'</div></div>':"")+'<div class="field"><label for="waCoach">Coach</label><select id="waCoach">'+DB.TEAM.map(function(t){return '<option'+(a.coach===t.name?" selected":"")+'>'+esc(t.name)+'</option>'}).join("")+'</select></div><div class="two"><div class="field"><label for="waStart">Week 1 starts</label><input id="waStart" type="date" value="'+a.start+'" min="'+TODAY+'"></div><div class="field"><label for="waTime">Start time</label><select id="waTime">'+["5:30 AM","6:30 AM","9:00 AM","12:00 PM","4:00 PM","5:30 PM"].map(function(t){return '<option'+(a.time===t?" selected":"")+'>'+t+'</option>'}).join("")+'</select></div></div><div class="field"><label for="waMins">Length, in minutes</label><input id="waMins" type="number" step="5" value="'+a.mins+'" style="max-width:120px"></div><div class="m">Times use your gym\'s time zone, '+DB.GYM.tz+'.</div><div class="errline" id="waErr"></div></div><div class="spf"><button class="btn pri" data-act="wasgstep" data-id="2">Review</button><button class="btn" data-act="pclose">Cancel</button></div>';
-  };
+  /* ================= Unified program editor =================
+     One week grid per program. Individual programs are written for one person; class programs follow class rosters.
+     Programs live in DB.WB.programs. DB.PROGS is rebuilt from them in the older day-slot shape for the Library
+     usage counts and the live workout screen. Individual programs that go live also write the client's current
+     program in DB.CP, so the Coaching card and Program history show what was built here. */
+  var KIND={group:"Group",warmup:"Warm-Up",superset:"Superset",circuit:"Circuit",giant:"Giant Set",amrap:"AMRAP",emom:"EMOM",cooldown:"Cool-Down"};
+  var KMAP={"Warm-Up":"warmup","Superset":"superset","Circuit":"circuit","Giant Set":"giant","AMRAP":"amrap","EMOM":"emom","Cool-Down":"cooldown"};
+  var UN={reps:["reps"],time:["s","min"],distance:["m","yd"],calories:["cal"]};
+  var MEAS=[["reps","Reps"],["time","Time"],["distance","Distance"],["calories","Calories"]];
+  var LOAD={none:"None",weight:"Weight",percent_1rm:"% 1RM",rpe:"RPE",bodyweight:"Bodyweight"};
+  var LU={weight:"lb",percent_1rm:"%",rpe:"RPE"};
+  var SPREAD={1:[0],2:[0,3],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,3,4],6:[0,1,2,3,4,5],7:[0,1,2,3,4,5,6]};
+  var TYPE={person:"Individual","class":"Class"};
+  var MONS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var ALIAS={db:"dumbbell",bb:"barbell",kb:"kettlebell",rdl:"romanian deadlift",ohp:"overhead press",sl:"single-leg",bw:"bodyweight"};
 
-  M.pages.workouts={
-    title:"Workout Builder",
-    tabs:function(r){ if(r.id) return null; var n=function(s){return PROGS.filter(function(p){return p.status===s}).length}; return [["active","Live",n("Active")],["drafts","Drafts",n("Draft")],["archived","Archived",n("Archived")],["templates","Templates",TEMPLATES.length]] },
-    top:function(r){return r.id?null:["wnew","New program",""]},
-    render:function(r){var p=r.id&&prog(r.id); if(p) return builderHTML(p); st.day=null; st.edit=null; return listHTML(r.tab||"active")},
-    brief:function(r){
-      var p=r.id&&prog(r.id);
-      if(p){var w=p.weeks[st.week]||p.weeks[0], d=st.day!=null&&w.days[st.day]; if(d){var t=totals(d); return {hd:esc(d.name)+": "+M.plural(t.n,"exercise")+", "+t.sets+" sets, about "+t.mins+" minutes.",items:[t.mins>(p.mins||60)?"<b>Runs long.</b> It is about "+t.mins+" minutes against a "+(p.mins||60)+" minute session.":"It fits a "+(p.mins||60)+" minute session."],hint:"Ask Milton about this workout",sugg:["Make this a superset day","Add a cool-down"]}}
-        return {hd:esc(p.name)+" is "+M.plural(p.weeks.length,"week")+" long, "+M.plural(perWeek(p),"day")+" a week.",items:[p.status==="Draft"?"It is a draft. Assign it, review it on real dates, then publish.":(p.status==="Active"?"It is live"+(p.clients.length?" for "+esc(p.clients.slice(0,3).join(", "))+(p.clients.length>3?" and "+(p.clients.length-3)+" more":""):"")+".":"It is archived.")],hint:"Ask Milton about this program",sugg:["Copy this week with 5 lb more","Add a deload week"]}}
-      return {hd:PROGS.filter(function(x){return x.status==="Active"}).length+" live programs, "+M.plural(PROGS.filter(function(x){return x.status==="Draft"}).length,"draft")+".",items:["Tell me who it is for and what you want, and I will write the draft and open it here.","Paste a workout you already have and I will keep the order, sets and groupings."],hint:"Ask Milton to build a program",sugg:["Build a 1-week, 2-day program for Chris, full body, dumbbells only","Which clients have no program?"]};
-    },
-    ask:function(q){
-      var p=M.route.id&&prog(M.route.id), m;
-      if(!p&&(m=/build .*program for (\w+)/i.exec(q))){var who=M.people().filter(function(x){return x.first.toLowerCase()===m[1].toLowerCase()})[0], np={id:"pg"+Date.now(),name:(who?who.first+"'s ":"")+"Full Body, Dumbbells",type:"Private",clients:[],goal:"Full body, dumbbells only.",status:"Draft",coach:M.you().name,byMilton:true,weeks:[{days:[simple("Full body A",[mkEx("Goblet squat",3,10,"reps",30),mkEx("Dumbbell bench press",3,8,"reps",25),mkEx("Dumbbell row",3,10,"reps",30,{side:true}),mkEx("Farmer carry",3,40,"yd",35)]),null,null,simple("Full body B",[mkEx("Split squat",3,8,"reps",20,{side:true}),mkEx("Single-leg Romanian deadlift",3,8,"reps",25,{side:true}),mkEx("Push-up",3,10),mkEx("Dead bug",3,8,"reps",null,{side:true})]),null,null,null]}]}; PROGS.push(np); st.week=0; st.day=null; M.go({page:"workouts",id:np.id}); M.say(q,"Done. Two full body sessions with a grouped warm-up, dumbbells only. It is a draft and nobody sees it yet. Change anything, then Assign it"+(who?" to "+who.first:"")+"."); return true}
-      if(!p&&/no program/i.test(q)){var none=DB.CP.clients().filter(function(c){return !DB.CP.progOn(DB.CP.get(c.id),TODAY)}); M.say(q,none.length?none.map(function(c){return c.name}).join(", ")+".":"Every client has a program."); return true}
-      if(p&&/copy this week/i.test(q)){st.copy={kind:"week",to:{"new":true},prog:"lb"}; M.openPanel("wcopy"); M.say(q,"I set it up: a new week with 5 lb more on every weighted exercise. Press Copy to make it."); return true}
-      if(p&&/deload/i.test(q)){var src=p.weeks[st.week], nw=JSON.parse(JSON.stringify(src)); nw.days.forEach(function(d){ if(d) flat(d).forEach(function(e){e.uid="e"+(++uid); e.sets=Math.max(1,e.sets-1); if(e.loadKind==="Weight"&&e.load!=="") e.load=Math.round(e.load*0.9/5)*5})}); p.weeks.push(nw); st.week=p.weeks.length-1; st.day=null; M.render(); M.say(q,"Added week "+p.weeks.length+" as a deload: one set fewer and about 10% lighter on every weighted exercise."); return true}
-      if(p&&/cool-down/i.test(q)&&st.day!=null){p.weeks[st.week].days[st.day].items.push({uid:"g"+(++uid),g:true,kind:"Cool-Down",name:"Cool-down",rounds:1,rest:0,hold:true,items:[mkEx("90/90 breathing",1,5,"reps",null,{rest:0}),mkEx("Cat-cow",1,10,"reps",null,{rest:0})]}); M.render(); M.say(q,"Added a cool-down group at the end."); return true}
-      if(p&&/superset/i.test(q)&&st.day!=null){var d=p.weeks[st.week].days[st.day], singles=d.items.filter(function(i){return !i.g}), out=d.items.filter(function(i){return i.g}), i; for(i=0;i+1<singles.length;i+=2) out.push({uid:"g"+(++uid),g:true,kind:"Superset",name:"Superset "+(i/2+1),rounds:Math.max(singles[i].sets,singles[i+1].sets),rest:90,items:[singles[i],singles[i+1]].map(function(e){e.sets=1; e.rest=0; return e})}); if(singles.length%2) out.push(singles[singles.length-1]); d.items=out; M.render(); M.say(q,"Paired the exercises into supersets, in the order you had them. Rounds match the sets, with 90 seconds between rounds."); return true}
-      return false;
-    }
-  };
-  var A=M.acts;
-  function re(m){M.render(); if(m) M.toast(m)}
-  function day(){var p=cur(); return p.weeks[st.week].days[st.day]}
-  function find(u){var d=day(), r=null; d.items.forEach(function(it,i){ if(it.uid===u) r={list:d.items,i:i,e:it}; if(it.g) it.items.forEach(function(x,j){ if(x.uid===u) r={list:it.items,i:j,e:x,g:it} })}); return r}
-  function grab(){var p=cur(); if(!p) return; var e=$("wbTitle"); if(e&&e.value.trim()) p.name=e.value.trim(); e=$("wbName"); if(e&&st.day!=null&&day()) day().name=e.value.trim()||"Workout"; if(st.edit){var f=find(st.edit); if(f){var x=f.e, n=function(id,c,min){var el=$(id); if(!el||el.disabled) return c; if(el.value.trim()==="") return ""; var v=parseFloat(el.value); return isNaN(v)||v<min?c:v}; x.sets=n("rxSets",x.sets,1); if(has(x.sets)) x.sets=Math.round(x.sets); x.target=n("rxT",x.target,1); x.rest=n("rxRest",x.rest,0); if($("rxL")&&!$("rxL").disabled) x.load=$("rxL").value===""?"":parseFloat($("rxL").value); if($("rxTempo")) x.tempo=$("rxTempo").value.trim(); if(x.perSet&&x.sets>0){while(x.perSet.length<x.sets) x.perSet.push(x.perSet[x.perSet.length-1].slice()); x.perSet.length=x.sets}}}}
-  M.wbGrab=grab;
-  A.wtype=function(id){st.type=id; M.render()};
-  A.wopen=function(id){grab(); st.week=0; st.day=null; st.edit=null; st.sel={}; st.menu=null; st.swap=null; M.go(id?{page:"workouts",id:id}:{page:"workouts"})};
-  A.wnew=function(id){var t=id&&prog(id); st.neu={from:id||"",name:t?t.name:"",weeks:t?Math.max(4,t.weeks.length):4,type:t?t.type:"Private"}; M.openPanel("wnew")};
-  function ngrab(){var n=st.neu; n.name=$("wnName").value.trim(); n.weeks=Math.max(1,Math.min(52,parseInt($("wnWeeks").value,10)||4))}
-  A.wnewfrom=function(id){ngrab(); var n=st.neu, t=id&&prog(id); n.from=id; if(t&&!n.name){n.name=t.name; n.type=t.type} M.renderPanel()};
-  A.wnewtype=function(id){ngrab(); st.neu.type=id; M.renderPanel()};
-  A.wnewgo=function(){ngrab(); var n=st.neu; if(!n.name){$("wnErr").hidden=false; return} var t=n.from&&prog(n.from), weeks=[], i; for(i=0;i<n.weeks;i++) weeks.push(t?JSON.parse(JSON.stringify(t.weeks[i%t.weeks.length])):{days:[null,null,null,null,null,null,null]}); weeks.forEach(function(w){w.days.forEach(function(d){ if(d) d.items.forEach(function(it){it.uid=(it.g?"g":"e")+(++uid); if(it.g) it.items.forEach(function(x){x.uid="e"+(++uid)})})})}); var p={id:"pg"+Date.now(),name:n.name,type:n.type,clients:[],goal:t?t.goal:"",status:"Draft",coach:M.you().name,weeks:weeks}; PROGS.push(p); M.closePanel(); st.week=0; st.day=null; M.go({page:"workouts",id:p.id}); M.toast("Draft created. Nobody sees it until you assign and publish.")};
-  M.submits.wnewForm=function(){A.wnewgo()};
-  A.wweek=function(id){grab(); st.week=+id; st.day=null; st.edit=null; st.sel={}; M.render()};
-  A.waddweek=function(){grab(); var p=cur(); p.weeks.push({days:[null,null,null,null,null,null,null]}); st.week=p.weeks.length-1; st.day=null; re("Week "+p.weeks.length+" added.")};
-  A.wday=function(id){grab(); st.day=id===""?null:+id; st.edit=null; st.sel={}; st.menu=null; st.swap=null; st.q=""; M.render(); window.scrollTo(0,0)};
-  A.waddday=function(id){grab(); var p=cur(); p.weeks[st.week].days[+id]={name:"Workout",items:[]}; st.day=+id; st.edit=null; st.sel={}; M.render(); var e=$("wbName"); if(e) e.select()};
-  A.wrmday=function(){var p=cur(), d=day(); M.confirm({title:"Remove "+d.name+"?",body:DAYS[st.day]+" of week "+(st.week+1)+" goes back to a rest day."+(p.status==="Active"?" The program is live, so the client stops seeing this workout.":""),no:"Keep it",yes:"Remove workout",run:function(){p.weeks[st.week].days[st.day]=null; st.day=null; re("Workout removed.")}})};
-  A.wadd=function(id){grab(); var x=DB.EX.filter(function(e){return e.id===id})[0], d=day(); if(st.swap){var f=find(st.swap); if(f){f.e.name=x.name; f.e.note=""} st.swap=null; return re("Swapped to "+x.name+". Sets, reps and rest carried over.")} d.items.push(mkEx(x.name)); if(st.recent.indexOf(x.name)<0) st.recent.unshift(x.name); M.render(); var q=$("wbq"); if(q) q.focus()};
-  A.wcat=function(id){st.cat=id; M.render()};
-  A.wedit=function(id){grab(); st.edit=st.edit===id?null:id; st.menu=null; M.render()};
-  A.wmenu=function(id){st.menu=st.menu===id?null:id; M.render()};
-  A.wswap=function(id){grab(); st.swap=id||null; st.menu=null; M.render()};
-  A.wdup=function(id){grab(); var f=find(id), c=JSON.parse(JSON.stringify(f.e)); c.uid="e"+(++uid); f.list.splice(f.i+1,0,c); st.menu=null; M.render()};
-  A.wrm=function(id){grab(); var f=find(id), nm=f.e.name, e=f.e, list=f.list, i=f.i; list.splice(i,1); if(f.g&&!f.g.items.length){var d=day(); d.items.splice(d.items.indexOf(f.g),1)} st.menu=null; if(st.edit===id) st.edit=null; M.render(); M.toast(nm+" removed.",function(){list.splice(i,0,e); M.render()})};
-  A.wmove=function(id){grab(); var a=id.split(":"), f=find(a[0]), j=f.i+(+a[1]); if(j<0||j>=f.list.length) return; f.list.splice(f.i,1); f.list.splice(j,0,f.e); M.render()};
-  A.wrxm=function(id){grab(); var e=find(st.edit).e; e.measure=id; e.unit={Reps:"reps",Time:"s",Distance:"yd",Calories:"cal"}[id]; M.render()};
-  A.wrxside=function(){grab(); var e=find(st.edit).e; e.side=!e.side; M.render()};
-  A.wrxper=function(){grab(); var e=find(st.edit).e, i; if(e.perSet) e.perSet=null; else {e.perSet=[]; if(!has(e.sets)) e.sets=1; for(i=0;i<e.sets;i++) e.perSet.push([e.target,e.load])} M.render()};
-  A.whold=function(id){grab(); var g=find(id).e; g.hold=!g.hold; M.render()};
-  A.wungroup=function(id){grab(); var f=find(id), g=f.e; g.items.forEach(function(e){e.sets=Math.max(e.sets,g.rounds)}); Array.prototype.splice.apply(f.list,[f.i,1].concat(g.items)); re("Ungrouped.")};
-  A.wtemplate=function(){grab(); var p=cur(), t=JSON.parse(JSON.stringify(p)); t.id="tp"+Date.now(); t.clients=[]; delete t.pid; delete t.status; TEMPLATES.push(t); re(p.name+" saved as a template.")};
-  A.warch=function(){grab(); var p=cur(); if(p.status==="Archived"){p.status="Draft"; return re(p.name+" is a draft again.")} M.confirm({title:"Archive "+p.name+"?",body:p.status==="Active"?"It is live. Clients stop seeing it, and their logged results stay on their profiles.":"It moves to Archived. You can make it a draft again later.",no:"Keep it",yes:"Archive",run:function(){p.status="Archived"; re(p.name+" archived.")}})};
-  function todayIdx(p){var w=p.weeks[Math.min(st.week,p.weeks.length-1)], i=(DB.CP.f.dow(TODAY)+6)%7; if(w.days[i]) return i; for(var k=0;k<7;k++) if(w.days[k]) return k; return -1}
-  A.wrun=function(id){grab(); var p=cur(), w=p.weeks[Math.min(st.week,p.weeks.length-1)], di=id===""||id==null?todayIdx(p):+id, d=w.days[di]; if(!d) return M.toast("Add a workout to this week first.");
-    if(p.type==="Private"&&p.pid){var m=/^Workout ([A-Z])\b/.exec(d.name); return M.live.open(p.pid,null,m?m[1]:null)}
-    M.live.openGroup(p,d)};
-  A.wrungroup=function(id){var p=prog(id), i=(DB.CP.f.dow(TODAY)+6)%7, d=p.weeks[0].days[i]||p.weeks[0].days.filter(Boolean)[0]; M.closePanel(); M.live.openGroup(p,d)};
-  A.wsessgo=function(){var ids=Object.keys(st.sess||{}).filter(function(k){return st.sess[k]}); if(!ids.length) return M.toast("Pick at least one client."); st.sess={}; M.closePanel(); if(ids.length===1) M.live.open(ids[0]); else M.live.openMany(ids)};
-  A.wcopyday=function(){grab(); st.copy={kind:"day",to:{}}; M.openPanel("wcopy")};
-  A.wcopyweek=function(){grab(); st.copy={kind:"week",to:{},prog:"none"}; M.openPanel("wcopy")};
-  A.wcopypick=function(id){st.copy.to[id]=!st.copy.to[id]; M.renderPanel()};
-  A.wcopyprog=function(id){st.copy.prog=id; M.renderPanel()};
-  function reid(d){d.items.forEach(function(it){it.uid=(it.g?"g":"e")+(++uid); if(it.g) it.items.forEach(function(x){x.uid="e"+(++uid)})}); return d}
-  A.wcopygo=function(){
-    var c=st.copy, p=cur(), keys=Object.keys(c.to).filter(function(k){return c.to[k]}), n=0;
-    if(!keys.length) return M.toast("Pick where to copy it.");
-    if(c.kind==="day"){var d=day(); keys.forEach(function(k){var a=k.split(":"); if(!p.weeks[+a[0]].days[+a[1]]){p.weeks[+a[0]].days[+a[1]]=reid(JSON.parse(JSON.stringify(d))); n++}}); M.closePanel(); return re("Copied to "+M.plural(n,"day")+".")}
-    var src=p.weeks[st.week], targets=keys.filter(function(k){return k!=="new"}).map(Number); if(c.to["new"]){p.weeks.push({days:[]}); targets.push(p.weeks.length-1)}
-    targets.sort(function(a,b){return a-b}).forEach(function(wi){var step=Math.max(1,wi-st.week), w=JSON.parse(JSON.stringify(src)); w.days.forEach(function(d){ if(!d) return; reid(d); d.items.forEach(function(it){var bump=function(e){ if(c.prog==="rep"&&e.measure==="Reps"){e.target+=step; if(e.perSet) e.perSet.forEach(function(s){s[0]+=step})} if(c.prog==="lb"&&e.loadKind==="Weight"&&e.load!==""){e.load=+e.load+5*step; if(e.perSet) e.perSet.forEach(function(s){ if(s[1]!=="") s[1]=+s[1]+5*step})}}; if(it.g){ if(!it.hold) it.items.forEach(bump)} else bump(it)})}); p.weeks[wi]=w; n++});
-    M.closePanel(); st.week=targets[targets.length-1]; st.day=null; re("Copied to "+M.plural(n,"week")+(c.prog==="none"?".":", with "+(c.prog==="rep"?"1 more rep per set":"5 lb more")+" each week."));
-  };
-  A.wassign=function(){grab(); var p=cur(); st.asg={step:1,who:[],coach:p.coach||M.you().name,start:M.addDays(TODAY,3),time:"5:30 PM",mins:60,enroll:"Assigned"}; M.openPanel("wasg")};
-  function agrab(){var a=st.asg; if($("waCoach")){a.coach=$("waCoach").value; a.start=$("waStart").value||a.start; a.time=$("waTime").value; a.mins=parseInt($("waMins").value,10)||60}}
-  A.wasgtype=function(id){agrab(); var p=cur(); p.type=id; if(id==="Private") st.asg.who=st.asg.who.slice(0,1); M.renderPanel()};
-  A.wasgenroll=function(id){agrab(); st.asg.enroll=id; M.renderPanel()};
-  A.wasgstep=function(id){agrab(); var a=st.asg, p=cur(); if(+id===2){ if(!a.who.length){$("waErr").textContent="Pick "+(p.type==="Private"?"a client.":"at least two clients."); return} if(p.type!=="Private"&&a.who.length<2){$("waErr").textContent="A "+(p.type==="Semi"?"semi-private":"group")+" program needs at least two clients."; return} if(!perWeek(p)){$("waErr").textContent="Add at least one workout to week 1 first."; return}} a.step=+id; M.renderPanel()};
-  A.wpublish=function(){var a=st.asg, p=cur(); p.status="Active"; p.clients=a.who.slice(); p.coach=a.coach; p.start=a.start; p.time=a.time; p.mins=a.mins; p.enroll=a.enroll; if(p.type==="Private"){var c=M.people().filter(function(x){return x.name===a.who[0]})[0]; if(c){p.pid=c.id; c.thread.push({k:"event",day:"Today",t:"just now",body:M.you().name+" published the program "+p.name+", starting "+DB.CP.f.wd(a.start)+"."})}} st.asg=null; M.closePanel(); re(p.name+" is live for "+(a.who.length===1?a.who[0]:a.who.length+" clients")+".")};
+  function clone(o){return JSON.parse(JSON.stringify(o))}
+  function letter(i){return String.fromCharCode(65+i)}
+  function byDay(a,b){return a.day-b.day}
+  function pl(n,a,b){return n+" "+(n===1?a:(b||a+"s"))}
+  function at(fn,arg){return 'data-act="wb" data-id="'+fn+':'+esc(arg==null?"":String(arg))+'"'}
+  function pname(id){var p=M.person(id); return p?p.name:String(id)}
+  function pidOf(n){var p=M.people().filter(function(x){return x.name===n})[0]; return p?p.id:null}
+  function dObj(iso){var a=iso.split("-").map(Number); return new Date(a[0],a[1]-1,a[2])}
+  function isoOf(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+  function isoAdd(iso,n){var d=dObj(iso); d.setDate(d.getDate()+n); return isoOf(d)}
+  function dstr(d){return MONS[d.getMonth()]+" "+d.getDate()}
+  function plus(d,n){var x=new Date(d); x.setDate(x.getDate()+n); return x}
+  function nextMonday(){var k=(8-dObj(TODAY).getDay())%7||7; return isoAdd(TODAY,k)}
+  function measureOf(u){return u==="s"||u==="min"?"time":(u==="yd"||u==="m"?"distance":(u==="cal"?"calories":"reps"))}
 
-  M.changes.push(function(el){
-    var d=el.dataset||{};
-    if(d.wclient){st.client=el.value; return M.render()}
-    if(M.route.page!=="workouts") return;
-    if(d.wsess){st.sess=st.sess||{}; st.sess[d.wsess]=el.checked; return}
-    if(d.wsel){grab(); st.sel[d.wsel]=el.checked; return M.render()}
-    if(d.wgroup&&el.value){grab(); var dd=day(), pick=dd.items.filter(function(i){return !i.g&&st.sel[i.uid]}), at=dd.items.indexOf(pick[0]), kind=el.value, loop=/Superset|Circuit|Giant|AMRAP|EMOM/.test(kind), g={uid:"g"+(++uid),g:true,kind:kind,name:kind,rounds:loop?Math.max.apply(null,pick.map(function(e){return e.sets})):1,rest:loop?90:0,hold:/Warm|Cool/.test(kind),items:pick}; if(loop) pick.forEach(function(e){e.sets=1; e.rest=0}); dd.items=dd.items.filter(function(i){return pick.indexOf(i)<0}); dd.items.splice(at,0,g); st.sel={}; return re("Grouped as "+kind+".")}
-    if(d.wrx){grab(); find(st.edit).e[d.wrx]=el.value; if(d.wrx==="loadKind"&&(el.value==="Bodyweight"||el.value==="None")) find(st.edit).e.load=""; return M.render()}
-    if(d.wg){var a=d.wg.split(":"), g2=find(a[0]).e; g2[a[1]]=a[1]==="name"?el.value:Math.max(a[1]==="rounds"?1:0,parseInt(el.value,10)||0); return a[1]==="name"?null:M.render()}
-    if(d.wps){var b=d.wps.split(":"), e=find(st.edit).e; e.perSet[+b[0]][+b[1]]=el.value===""?"":parseFloat(el.value); return}
-    if(d.wasg){var a2=st.asg, p=cur(); if(p.type==="Private") a2.who=[d.wasg]; else {var i=a2.who.indexOf(d.wasg); if(el.checked&&i<0) a2.who.push(d.wasg); if(!el.checked&&i>=0) a2.who.splice(i,1)} $("waErr").textContent=""; return}
-    if(/^rx(Sets|T|L|Rest|Tempo)$/.test(el.id)||el.id==="wbName"||el.id==="wbTitle"){grab(); if(el.id!=="wbTitle"&&el.id!=="wbName") M.render()}
+  /* ---------- prescriptions ---------- */
+  function rxParse(s){
+    var o={sets:3,measure:"reps",target:"",unit:"reps",side:false,load:"none",lv:"",tempo:"",rest:"",per:null,alts:[],pick:false};
+    var m=String(s||"").match(/^(\d+)\s*x\s*(\d+)\s*([a-z]*)/i);
+    if(m){o.sets=+m[1]; o.target=m[2]; var u=m[3].toLowerCase();
+      if(u==="s"||u==="sec"){o.measure="time";o.unit="s"} else if(u==="min"){o.measure="time";o.unit="min"}
+      else if(u==="m"||u==="yd"){o.measure="distance";o.unit=u} else if(u==="cal"){o.measure="calories";o.unit="cal"}}
+    return o;
+  }
+  function ex(n,rx,extra){return Object.assign({t:"ex",n:n},rxParse(rx),extra||{})}
+  function grp(k,rounds,rest,c,title){return {t:"grp",k:k,rounds:rounds||3,rest:rest||"",hold:false,c:c||[],title:title||""}}
+
+  /* ---------- the shared exercise list (DB.EX, also shown on the Library page) ---------- */
+  var WB={programs:[],templates:[],alts:{}}; DB.WB=WB;
+  var lastNew=null;
+  function nice(s){s=String(s).trim(); return s.charAt(0).toUpperCase()+s.slice(1)}
+  function reg(e){
+    if(!e.n||!String(e.n).trim()) return false;
+    var d=exDef(e.n); if(d){e.n=d.name; return false}
+    e.n=nice(e.n);
+    DB.EX.push({id:"x"+DB.EX.length,name:e.n,move:"Other",cat:"Other",equip:"",muscles:"",sets:3,target:10,unit:"reps",video:false,status:"Needs review",why:"Added from the Workout Builder. Add a movement pattern, cues and a video.",source:"Your gym",cues:"",updated:TODAY,wbNew:true});
+    lastNew=e.n; return true;
+  }
+  function said(){ if(lastNew){M.toast('"'+lastNew+'" added to your library as a new movement.'); lastNew=null} }
+  function applyDef(e){var d=exDef(e.n); if(d&&e.target===""){e.measure=measureOf(d.unit); e.unit=d.unit; e.sets=d.sets||e.sets}}
+  function applyAlts(e){ if(e&&e.alts&&!e.alts.length&&WB.alts[e.n]) e.alts=clone(WB.alts[e.n]) }
+  var ALT0={"Back squat":[["Box squat","easier"],["Goblet squat","easier"],["Front squat","harder"]],"Bench press":[["Dumbbell bench press","easier"],["Push-up","easier"]],"Deadlift":[["Trap bar deadlift","easier"],["Romanian deadlift","easier"]],"Goblet squat":[["Box squat","easier"],["Front squat","harder"]],"Reverse lunge":[["Step-up","easier"],["Split squat","harder"]],"Split squat":[["Reverse lunge","easier"],["Walking lunge","harder"]],"Plank":[["Dead bug","easier"],["Side plank","harder"]],"Pull-up":[["Lat pulldown","easier"]],"Push-up":[["Dumbbell bench press","easier"]]};
+  Object.keys(ALT0).forEach(function(n){var d=exDef(n); if(!d) return; var a=ALT0[n].filter(function(x){return exDef(x[0])}).map(function(x){return {n:exDef(x[0]).name,d:x[1]}}); if(a.length) WB.alts[d.name]=a});
+
+  /* ---------- seed: the programs and templates that were already in the app ---------- */
+  function fromOldEx(e){
+    var m=String(e.measure||"Reps").toLowerCase(); if(!UN[m]) m=measureOf(e.unit);
+    var r={t:"ex",n:e.name,sets:e.sets||3,measure:m,target:e.target==null?"":String(e.target),unit:UN[m].indexOf(e.unit)>=0?e.unit:UN[m][0],side:!!e.side,
+      load:e.loadKind==="Weight"?"weight":(e.loadKind==="Bodyweight"?"bodyweight":"none"),lv:e.load===""||e.load==null?"":String(e.load),tempo:e.tempo||"",rest:e.rest?String(e.rest):"",per:null,alts:[],pick:false};
+    applyAlts(r); return r;
+  }
+  function fromOldItem(it){
+    if(!it.g) return fromOldEx(it);
+    var k=KMAP[it.kind]||"group", t=it.name&&String(it.name).toLowerCase()!==KIND[k].toLowerCase()?it.name:"";
+    return {t:"grp",k:k,rounds:it.rounds||1,rest:it.rest?String(it.rest):"",hold:!!it.hold,title:t,c:it.items.map(fromOldEx)};
+  }
+  function fromOldWeek(w){var out=[]; w.days.forEach(function(d,i){ if(d) out.push({name:d.name,day:i,items:d.items.map(fromOldItem)}) }); return out}
+  function oldDays(op){return op?op.weeks[0].days.map(function(d,i){return d?i:-1}).filter(function(i){return i>=0}):[]}
+  var OLD={}; PROGS.forEach(function(p){OLD[p.id]=p});
+
+  /* classes come from the Schedule: the Small Group Training roster and the semi-private group */
+  var CLASSES=[];
+  if(DB.klass) CLASSES.push({id:"sgt",name:DB.klass.title+", "+DB.klass.time,kind:"Group",days:oldDays(OLD.pg_sgt),time:DB.klass.time,roster:function(){return DB.klass.roster.map(function(r){return r[0]})}});
+  if(OLD.pg_semi) CLASSES.push({id:"semi",name:OLD.pg_semi.name,kind:"Semi-private",days:oldDays(OLD.pg_semi),time:"5:30 AM",roster:function(){return OLD.pg_semi.clients.map(pidOf).filter(Boolean)}});
+  function cl(id){return CLASSES.filter(function(c){return c.id===id})[0]||{id:id,name:"Removed class",kind:"",days:[],time:"",roster:function(){return []}}}
+
+  function blankProg(o){return Object.assign({id:"pg"+Date.now().toString(36)+WB.programs.length,name:"Untitled program",type:"person",kindHint:"",layout:"rotation",status:"draft",archived:false,origin:"blank",
+    assigned:[],classes:[],extra:[],who:{},coach:M.you().name,start:"",goal:"",weeks:[[]],cur:0,view:"week",dayIdx:0,fw:-1,open:null,typeMsg:null,cp:null,dirty:false},o)}
+  PROGS.forEach(function(op){
+    var person=op.type==="Private", cls=op.id==="pg_sgt"?["sgt"]:(op.id==="pg_semi"?["semi"]:[]), pid=op.pid||(person&&op.clients[0]?pidOf(op.clients[0]):null);
+    var p=blankProg({id:op.id,name:op.name,type:person?"person":"class",kindHint:op.type,layout:"days",status:op.status==="Draft"?"draft":"live",archived:op.status==="Archived",origin:op.byMilton?"milton":"blank",
+      assigned:person&&pid?[pid]:[],classes:cls,extra:!person&&!cls.length?op.clients.map(pidOf).filter(Boolean):[],coach:op.coach||"",start:op.start||"",goal:op.goal||"",weeks:op.weeks.map(fromOldWeek)});
+    if(person&&pid&&op.status==="Active"&&DB.CP){var c=DB.CP.get(pid), g=c&&DB.CP.progOn(c,TODAY), i=g?c.programs.indexOf(g):-1; if(i>=0) p.cp={pid:pid,i:i}}
+    WB.programs.push(p);
   });
-  M.inputs.push(function(el){ if(el.id==="wbq"&&$("wbres")){st.q=el.value; var q=st.q.toLowerCase(); $("wbres").innerHTML=resHTML(DB.EX.filter(function(x){return x.status!=="Archived"&&(!q||x.name.toLowerCase().indexOf(q)>=0)&&(st.cat==="All"||(st.cat==="Recent"?st.recent.indexOf(x.name)>=0:x.cat===st.cat))}))} });
-  var ob=M.onBlank; M.onBlank=function(){ if(st.menu){st.menu=null; if(M.route.page==="workouts") M.render()} if(ob) ob() };
+  TEMPLATES.forEach(function(t){WB.templates.push({name:t.name,type:t.type==="Private"?"person":"class",layout:"days",n:t.weeks.length,workouts:fromOldWeek(t.weeks[0])})});
 
-  /* ---------- in-place editing, layout, type ---------- */
-  function inBuilder(){return M.route.page==="workouts"&&!!M.route.id&&!!cur()}
-  function wk(){return cur().weeks[st.week]}
-  function closeDay(){grab(); flushPending(); st.day=null; st.edit=null; st.sel={}; st.menu=null; st.swap=null; M.render()}
-  function focusId(id){var n=id&&$(id); if(n) n.focus()}
-  A.wopen=function(id){grab(); st.week=0; st.day=null; st.edit=null; st.sel={}; st.menu=null; st.swap=null; st.typeBlock=null; var p=id&&prog(id); if(p&&p.weeks[0]){var o=order(p.weeks[0]); if(o.length===1) st.day=o[0]} M.go(id?{page:"workouts",id:id}:{page:"workouts"})};
-  A.wday=function(id){grab(); flushPending(); st.day=id===""?null:+id; st.edit=null; st.sel={}; st.menu=null; st.swap=null; M.render()};
-  A.wclose=function(){closeDay()};
-  A.wweek=function(id){grab(); var keep=st.day; st.week=+id; st.edit=null; st.sel={}; st.day=keep!=null&&wk().days[keep]?keep:null; M.render()};
-  A.waddday=function(id){grab(); flushPending(); newDay(wk(),+id); st.day=+id; st.edit=null; st.sel={}; M.render(); var e=$("wbName"); if(e) e.select()};
-  A.waddrot=function(){grab(); flushPending(); var w=wk(), i=freeDay(w); if(i<0) return M.toast("A week holds up to 7 workouts."); newDay(w,i); st.day=i; st.edit=null; st.sel={}; M.render(); var e=$("wbName"); if(e) e.select()};
-  A.wlayout=function(id){grab(); var p=cur(); if(layout(p)===id) return; p.layout=id; M.render()};
-  function blockMsg(p,id){var c=capOf(p,id), n=p.clients.length; return TNAME[id]+" holds "+c+" "+(c===1?"person":"people")+" and "+n+" "+(n===1?"is":"are")+" assigned. Remove "+(n-c)+" in Assign, then switch."}
-  function syncAsg(){ if(M.panel&&M.panel.name==="wasg") M.renderPanel()}
-  A.wsettype=function(id){grab(); var p=cur(); if(!p||p.type===id) return; if(p.clients.length>capOf(p,id)){st.typeBlock=blockMsg(p,id); return M.render()}
-    var prev={type:p.type,cap:p.cap}; p.cap=capOf(p,id); p.type=id; st.typeBlock=null; M.render(); syncAsg();
-    M.toast("Changed to "+TNAME[id]+". Workouts and schedules did not change.",function(){p.type=prev.type; p.cap=prev.cap; st.typeBlock=null; M.render(); syncAsg()})};
-  A.wasgtype=function(id){agrab(); var p=cur(); if(p.type===id) return; if(p.clients.length>capOf(p,id)){var er=$("waErr"); if(er) er.textContent=blockMsg(p,id); return} p.cap=capOf(p,id); p.type=id; if(id==="Private") st.asg.who=st.asg.who.slice(0,1); st.typeBlock=null; M.renderPanel(); M.render()};
-  A.wview=function(id){grab(); flushPending(); st.view=id==="day"?"day":"week"; st.edit=null; st.sel={}; st.menu=null; M.render()};
-  A.wqg=function(k){grab(); flushPending(); var d=day(); if(!d) return; var g={uid:"g"+(++uid),g:true,kind:k,name:k,rounds:k==="Warm-Up"?1:3,rest:0,hold:false,items:[]}; d.items.push(g); st.edit=null; M.render(); focusId("wbadd-g"+g.uid)};
-  A.wdupday=function(){grab(); flushPending(); st.menu=null; var w=wk(), d=day(), i=freeDay(w); if(i<0){M.render(); return M.toast("A week holds up to 7 workouts.")}
-    var c=JSON.parse(JSON.stringify(d)); reid(c); c.name=d.name+" copy"; w.days[i]=c; var o=order(w), at=o.indexOf(i); if(at>=0) o.splice(at,1); o.splice(o.indexOf(st.day)+1,0,i); st.day=i; st.edit=null; st.sel={}; M.render(); M.toast("Duplicated "+d.name+".")};
-  A.wallweeks=function(){grab(); flushPending(); st.menu=null; var p=cur(), d=day(), di=st.day, snap=JSON.stringify(p.weeks), n=0;
-    p.weeks.forEach(function(w,wi){ if(wi===st.week) return; var c=JSON.parse(JSON.stringify(d)); reid(c); w.days[di]=c; order(w); n++});
-    M.render(); if(!n) return M.toast("This program has one week. Add a week first.");
-    M.toast("Copied "+d.name+" to "+M.plural(n,"other week")+".",function(){p.weeks=JSON.parse(snap); M.render()})};
+  /* ---------- who a program is for ---------- */
+  function roster(p){
+    if(p.type==="person") return p.assigned.slice();
+    var s=[]; p.classes.forEach(function(id){cl(id).roster().forEach(function(x){if(s.indexOf(x)<0) s.push(x)})});
+    (p.extra||[]).forEach(function(x){if(s.indexOf(x)<0) s.push(x)}); return s;
+  }
+  function hasA(p){return p.type==="person"?p.assigned.length:p.classes.length+(p.extra||[]).length}
+  function whoLine(p){var x=(p.extra||[]).length, c=p.classes.length;
+    return (c?p.classes.map(function(id){return cl(id).name}).join(", "):"")+(x?(c?" plus ":"")+pl(x,"person","people")+" added by hand":"")}
+  function clsLine(c){return c.kind+" · "+c.days.map(function(d){return DAYS[d]}).join(" ")+" "+c.time+" · "+c.roster().length+" on the roster"}
+  function inCls(pid){return CLASSES.filter(function(c){return c.roster().indexOf(pid)>=0}).map(function(c){return c.name})}
+  function prog(id){return WB.programs.filter(function(p){return p.id===id})[0]}
 
-  /* ---------- Assign: training days ---------- */
-  function dupDay(a){for(var i=0;i<a.length;i++) if(a.indexOf(a[i])!==i) return a[i]; return null}
-  function applyDays(p,days){p.weeks.forEach(function(w){var o=order(w), nd=[null,null,null,null,null,null,null], rot=[]; o.forEach(function(di,k){var t=days[k]!=null?days[k]:di; if(nd[t]) t=nd.indexOf(null); nd[t]=w.days[di]; rot.push(t)}); w.days=nd; w.rot=rot})}
-  var asgPanel=M.panels.wasg; M.panels.wasg=function(){var h=asgPanel.apply(this,arguments), a=st.asg, p=cur(); if(!a||a.step===2||!p) return h;
-    var w=p.weeks[0], o=order(w); if(!o.length) return h; if(!a.days||a.days.length!==o.length) a.days=o.slice(); var dd=dupDay(a.days);
-    var sec='<div class="field"><span class="k">Training days</span><div class="m">The day each workout lands on, every week.</div><div class="wb-tdays">'+o.map(function(di,k){return '<div class="wb-tday"><label for="wtd'+k+'">'+esc(w.days[di].name)+'</label><select id="wtd'+k+'" data-wtd="'+k+'">'+DAYS.map(function(dn,j){return '<option value="'+j+'"'+(a.days[k]===j?" selected":"")+'>'+dn+'</option>'}).join("")+'</select></div>'}).join("")+'</div>'+(dd!=null?'<div class="errmsg" role="alert">Two workouts are on '+DAYS[dd]+'. Give each one its own day.</div>':"")+'</div>';
-    return h.replace('<div class="field"><label for="waCoach">',sec+'<div class="field"><label for="waCoach">')};
-  M.changes.push(function(t){ if(t.dataset&&t.dataset.wtd!=null&&st.asg){agrab(); st.asg.days[+t.dataset.wtd]=+t.value; M.renderPanel(); focusId(t.id)}});
-  var asgStep=A.wasgstep; A.wasgstep=function(id){var a=st.asg;
-    if(+id===2&&a&&a.days){var dd=dupDay(a.days); if(dd!=null){var er=$("waErr"); if(er) er.textContent="Two workouts are on "+DAYS[dd]+". Give each one its own day."; return} agrab(); applyDays(cur(),a.days); st.day=null; M.render()}
-    return asgStep.apply(this,arguments)};
+  /* ---------- the older day-slot shape, rebuilt for the Library and live workouts ---------- */
+  function oldEx(e){var l=e.load, t=e.per?(e.per[0]||{}).t:e.target, lv=e.per?(e.per[0]||{}).l:e.lv;
+    return {uid:"e"+(++uid),name:e.n,measure:e.measure.charAt(0).toUpperCase()+e.measure.slice(1),sets:e.per?e.per.length:e.sets,target:+t||0,unit:e.unit,side:e.side,
+      loadKind:l==="weight"?"Weight":(l==="bodyweight"?"Bodyweight":"None"),load:l==="weight"&&lv!==""&&lv!=null?+lv:"",tempo:e.tempo,rest:+e.rest||0}}
+  function oldItem(it){return it.t==="ex"?oldEx(it):{uid:"g"+(++uid),g:true,kind:KIND[it.k],name:it.title||KIND[it.k],rounds:it.rounds,rest:+it.rest||0,hold:it.hold,items:it.c.map(oldEx)}}
+  function oldWeek(p,ws){var days=[null,null,null,null,null,null,null];
+    ws.forEach(function(w,i){var d=p.layout==="rotation"?SPREAD[ws.length][i]:w.day; if(days[d]==null) days[d]={name:w.name,items:w.items.map(oldItem)}}); return {days:days}}
+  DB.PROGS=[];
+  function legacy(){DB.PROGS.length=0; WB.programs.forEach(function(p){ if(!p.weeks[0]) return;
+    DB.PROGS.push({id:p.id,name:p.name,type:p.type==="person"?"Private":(p.kindHint==="Semi"?"Semi":"Group"),clients:roster(p).map(pname),pid:p.assigned[0]||null,goal:p.goal,
+      status:p.archived?"Archived":(p.status==="live"?"Active":"Draft"),coach:p.coach,start:p.start,weeks:p.weeks.map(function(ws){return oldWeek(p,ws)})})})}
 
-  /* ---------- typed adding ---------- */
-  var ac={el:null,i:-1,list:[]};
-  function addTyped(where,text,pick){var d=day(); if(!d) return null; var r=splitRx(text), nm=pick||r.name; if(!nm) return null; var f=null;
-    if(where.indexOf("swap:")===0){var fs=find(where.slice(5)); if(!fs) return null; var nw=[], dd=ensureDef(pick||text.trim(),nw); fs.e.name=dd.name; return {e:fs.e,news:nw,swap:true}}
-    if(where.indexOf("g:")===0){f=find(where.slice(2)); if(!f||!f.e.g) return null}
-    var news=[], e=mkFrom(nm,r,news); if(f){e.sets=1; e.rest=0; f.e.items.push(e)} else d.items.push(e);
-    if(st.recent.indexOf(e.name)<0) st.recent.unshift(e.name); return {e:e,news:news}}
-  function newsToast(news){ if(news.length) M.toast('"'+news[0]+'" added to your library as a new movement.')}
-  function flushPending(skip){var news=[], any=false; Array.prototype.forEach.call(document.querySelectorAll(".wb-addin"),function(inp){ if(!inp.value.trim()||(skip&&inp.parentNode.contains(skip))) return; var r=addTyped(inp.dataset.addin,inp.value); inp.value=""; if(r){any=true; news=news.concat(r.news)}}); if(news.length) setTimeout(function(){newsToast(news)},0); return any}
-  function acClose(inp){ if(!inp) return; var b=$(inp.getAttribute("aria-controls")); if(b){b.hidden=true; b.innerHTML=""} inp.setAttribute("aria-expanded","false"); inp.removeAttribute("aria-activedescendant"); if(ac.el===inp) ac={el:null,i:-1,list:[]}}
-  function acRender(inp){var q=splitRx(inp.value).name, b=$(inp.getAttribute("aria-controls")); if(!b) return;
-    if(q.replace(/\s/g,"").length<2) return acClose(inp);
-    var L=matches(q), exact=L.some(function(x){return x.name.toLowerCase()===q.toLowerCase()}), items=L.map(function(x){return {name:x.name,x:x}});
-    if(!exact) items.push({name:nice(q),neu:true});
-    if(ac.el!==inp||ac.i>=items.length) ac.i=-1; ac.el=inp; ac.list=items;
-    b.innerHTML=items.map(function(it,k){return '<div role="option" id="'+b.id+'-'+k+'" class="wb-aco'+(it.neu?" neu":"")+'" data-ack="'+k+'" aria-selected="'+(k===ac.i)+'">'+(it.neu?'+ Add "'+esc(it.name)+'" as a new movement':'<b>'+esc(it.name)+'</b>'+(it.x.custom?'<span class="wb-tag cus">Custom</span>':"")+'<span class="m">'+esc(it.x.move)+'</span>')+'</div>'}).join("");
-    b.hidden=false; inp.setAttribute("aria-expanded","true");
-    if(ac.i>=0){inp.setAttribute("aria-activedescendant",b.id+"-"+ac.i); var o=$(b.id+"-"+ac.i); if(o&&o.scrollIntoView) o.scrollIntoView({block:"nearest"})} else inp.removeAttribute("aria-activedescendant")}
-  function isAc(t){return !!(t&&t.classList&&(t.classList.contains("wb-addin")||t.classList.contains("wb-exname")))}
-  function isSwap(t){return !!(t&&t.classList&&t.classList.contains("wb-exname"))}
-  function swapName(t){var f=find(t.dataset.addin.slice(5)); return f?f.e.name:""}
-  function doAdd(inp,pick,viaMouse){var id=inp.id, swap=isSwap(inp); if(swap&&!pick&&(!inp.value.trim()||inp.value.trim()===swapName(inp))){inp.value=swapName(inp); acClose(inp); return}
-    grab(); var r=addTyped(inp.dataset.addin,inp.value,pick); if(!r) return; inp.value=""; acClose(inp);
-    if(!r.swap&&viaMouse&&isUnset(r.e)){st.edit=r.e.uid; M.render(); focusId("rxT"); return newsToast(r.news)}
-    M.render(); focusId(r.swap?"":id); if(r.news.length) newsToast(r.news); else if(r.swap) M.toast("Swapped to "+r.e.name+". The prescription stayed the same.")}
-  document.addEventListener("input",function(e){var t=e.target; if(isAc(t)){ac.i=-1; acRender(t)}},true);
-  document.addEventListener("focusout",function(e){var t=e.target; if(isAc(t)) acClose(t)},true);
-  document.addEventListener("change",function(e){var t=e.target; if(isSwap(t)&&document.contains(t)) doAdd(t,null)},true);
-  document.addEventListener("mousedown",function(e){var o=e.target.closest&&e.target.closest(".wb-aco"); if(!o||!ac.el) return; e.preventDefault(); var it=ac.list[+o.dataset.ack]; if(it) doAdd(ac.el,it.neu?null:it.name,true)},true);
-  document.addEventListener("keydown",function(e){var t=e.target;
-    if(isAc(t)){
-      if(e.isComposing||e.keyCode===229) return;
-      var open=ac.el===t&&ac.list.length>0;
-      if(isSwap(t)&&e.key==="Escape"&&!open){e.preventDefault(); e.stopPropagation(); t.value=swapName(t); return t.blur()}
-      if(isSwap(t)&&e.key==="Tab"&&!open) return;
-      if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault(); if(!open) return acRender(t); ac.i=e.key==="ArrowDown"?Math.min(ac.i+1,ac.list.length-1):Math.max(ac.i-1,-1); return acRender(t)}
-      if(e.key==="Tab"&&open&&!e.shiftKey){var it=ac.list[ac.i>=0?ac.i:0]; if(it&&!it.neu){e.preventDefault(); var r=splitRx(t.value); t.value=it.name+" "+(r.sets?r.sets+"x"+r.target+(r.u||""):""); acClose(t)} return}
-      if(e.key==="Enter"){e.preventDefault(); var pk=open&&ac.i>=0?ac.list[ac.i]:null; return doAdd(t,pk&&!pk.neu?pk.name:null)}
-      if(e.key==="Escape"&&open){e.preventDefault(); e.stopPropagation(); return acClose(t)}
+  /* ---------- the client's current program, for the Coaching card and Program history ---------- */
+  function cpEx(e){var u={s:" sec",min:" min",yd:" yd",m:" m",cal:" cal"}[e.unit]||"", n=e.per?e.per.length:e.sets, t=e.per?(e.per[0]||{}).t:e.target, lv=e.per?(e.per[0]||{}).l:e.lv;
+    return [e.n,n+" × "+(t||"?")+u+(e.side?" each":""),e.load==="weight"&&lv?lv+" lb":(e.load==="bodyweight"?"bodyweight":(e.load==="rpe"&&lv?"RPE "+lv:(e.load==="percent_1rm"&&lv?lv+"% 1RM":"")))]}
+  function cpWorkouts(p){var o={}, rot=[];
+    p.weeks[0].forEach(function(w,i){var L=letter(i), m=/^Workout ([A-G]) · (.+)$/.exec(w.name); if(m) L=m[1]; if(o[L]) return; rot.push(L); var list=[];
+      w.items.forEach(function(it){ if(it.t==="ex") list.push(cpEx(it)); else if(it.k!=="warmup"&&it.k!=="cooldown") it.c.forEach(function(c){var x=cpEx(c); x[1]=it.rounds+x[1].replace(/^\d+/,""); list.push(x)}) });
+      o[L]={name:m?m[2]:w.name,ex:list}});
+    return {workouts:o,rot:rot.length?rot:["A"]}}
+  function syncCP(p){
+    if(!DB.CP||p.type!=="person"||!p.cp&&(!p.assigned[0]||p.status!=="live"||p.archived)) return;
+    var pid=p.cp?p.cp.pid:p.assigned[0], c=DB.CP.get(pid); if(!c||!c.programs) return;
+    var g=p.cp?c.programs[p.cp.i]:null;
+    if(p.archived||p.assigned[0]!==pid||p.status!=="live"){ if(g&&!g.end) g.end=TODAY; if(p.assigned[0]!==pid) p.cp=null; return }
+    if(!g){var start=p.start||TODAY, endAt=start>TODAY?isoAdd(start,-1):TODAY, w=cpWorkouts(p);
+      c.programs.forEach(function(x){ if(!x.end) x.end=endAt<x.start?x.start:endAt });
+      c.programs.push({name:p.name,start:start,end:null,rot:w.rot,focus:p.goal||"",workouts:w.workouts,why:"",whyBy:"",whyDay:""});
+      p.cp={pid:pid,i:c.programs.length-1}; return}
+    g.name=p.name; if(p.dirty){var w2=cpWorkouts(p); g.rot=w2.rot; g.workouts=w2.workouts}
+  }
+  function syncAll(){legacy(); WB.programs.forEach(syncCP)}
+
+  /* ---------- state ---------- */
+  var S=null, L={type:"all",client:""}, N=null, P=null, MV=null, PASTE=null, done=null, prev=null, drag=null, ac={el:null,list:[],hi:-1};
+  function W(){return S.weeks[S.cur]}
+  function getE(path){var p=path.split("|").map(Number), it=W()[p[0]].items[p[1]]; return p.length===3?it.c[p[2]]:it}
+  function resort(x){var f=x[S.fw]; x.sort(byDay); if(x===W()&&f) S.fw=x.indexOf(f)}
+  function freeDay(ws){return [0,2,4,1,3,5,6].filter(function(x){return !ws.some(function(w){return w.day===x})})[0]}
+  function monday(){ if(!S.start) return null; var d=dObj(S.start); d.setDate(d.getDate()-((d.getDay()+6)%7)+S.cur*7); return d }
+  function re(sel){ syncAll(); M.render(); if(sel){var el=document.querySelector(sel); if(el) el.focus()} }
+  function snap(){var pids=[].concat(S?S.assigned:[],P?P.assigned:[]), cp={};
+    pids.forEach(function(id){var c=DB.CP&&DB.CP.get(id); if(c&&c.programs) cp[id]=c.programs.map(function(g){return {g:g,end:g.end,name:g.name,rot:g.rot,workouts:g.workouts}})});
+    prev={programs:clone(WB.programs),templates:clone(WB.templates),cp:cp}}
+  function undo(){ if(!prev) return; WB.programs=prev.programs; WB.templates=prev.templates;
+    Object.keys(prev.cp).forEach(function(id){var c=DB.CP.get(id); c.programs.length=0; prev.cp[id].forEach(function(s){s.g.end=s.end; s.g.name=s.name; s.g.rot=s.rot; s.g.workouts=s.workouts; c.programs.push(s.g)})});
+    prev=null; done=null; S=prog(M.route.id); if(M.route.id&&!S) M.go({page:"workouts"}); else re() }
+  function act(fn,msg){snap(); fn(); if(S){S.open=null; S.dirty=true} re(); if(msg) M.toast(msg,undo)}
+
+  /* ---------- parsing typed and pasted workouts ---------- */
+  function parseLine(s){var m=s.trim().match(/^(.+?)[\s,]+(\d+\s*x\s*\d+\s*[a-z]*)$/i), e=m?ex(m[1].trim(),m[2].replace(/\s+/g,"")):ex(s.trim(),"");
+    reg(e); if(!m) applyDef(e); applyAlts(e); return e}
+  function parsePaste(text){
+    var Ls=text.split("\n").map(function(s){return s.trim()}).filter(Boolean), out=[], g=null, child="", i;
+    var rxOnly=function(s){return /^\d+\s*x\s*\d+\s*[a-z]*$/i.test(s)}, hasRx=function(s){return /\d+\s*x\s*\d+|\d+\s*rounds?/i.test(s)};
+    for(i=0;i<Ls.length;i++){var s=Ls[i]; if(rxOnly(s)) continue;
+      if(Ls[i+1]&&rxOnly(Ls[i+1])){g=null; out.push(ex(s,Ls[i+1].replace(/\s+/g,""))); continue}
+      if(hasRx(s)){var m=s.match(/^(.*?)\s*(\d.*)$/), head=(m?m[1]:s).replace(/[-–·:]+$/,"").trim(), tail=m?m[2]:"", h=head.toLowerCase();
+        var sx=tail.match(/(\d+)\s*x\s*(\d+)/i), rd=tail.match(/(\d+)\s*rounds?/i), rs=tail.match(/(\d+)\s*s\s*rest/i), tm=!rs&&tail.match(/(\d+)\s*s\b/i);
+        var k=h.indexOf("superset")>=0?"superset":(h.indexOf("emom")>=0?"emom":(h.indexOf("warm")>=0?"warmup":(h.indexOf("circuit")>=0?"circuit":(h.indexOf("amrap")>=0?"amrap":(h.indexOf("cool")>=0?"cooldown":"group")))));
+        child=sx?"1x"+sx[2]:(tm?"1x"+tm[1]+"s":"");
+        g=grp(k,sx?+sx[1]:(rd?+rd[1]:3),rs?rs[1]:"",[],h===KIND[k].toLowerCase()?"":head); out.push(g); continue}
+      if(g){g.c.push(ex(s,child)); continue}
+      out.push(ex(s,""));
     }
-    if(e.key!=="Escape"||!inBuilder()||!$("confirm").hidden||M.panel) return;
-    if(st.menu){st.menu=null; M.render(); e.stopPropagation(); return}
-    if(st.edit){grab(); st.edit=null; M.render(); e.stopPropagation(); return}
-    if(st.day!=null&&st.view!=="day"){closeDay(); e.stopPropagation()}
-  },true);
-  /* typed text is saved before any other click; empty space outside the open workout closes it */
-  document.addEventListener("click",function(e){var t=e.target; if(!inBuilder()||!document.contains(t)||t.closest(".wb-ac")) return;
-    var acts=!!t.closest("[data-act]")&&!t.closest("select,input,textarea,label");
-    var added=flushPending(t);
-    if(st.menu&&!t.closest(".pswrap")){st.menu=null; if(!acts){M.render(); return}}
-    if(st.day!=null&&st.view!=="day"&&t.closest(".wb-root")&&!t.closest(".wb-open,[data-act],input,select,textarea,label,a,.wb-grip")){grab(); st.day=null; st.edit=null; st.sel={}; st.menu=null; M.render(); return}
-    if(added&&!acts){var fid=t.id; grab(); M.render(); focusId(fid)}
-  },true);
+    return out;
+  }
+  function addChild(wi,ii,name){var g=W()[wi].items[ii], last=g.c[g.c.length-1], e=ex(name,""); reg(e); applyDef(e); applyAlts(e);
+    if(last){e.measure=last.measure; e.unit=last.unit; e.target=last.per?"":last.target} g.c.push(e)}
+  function loadStr(e,v){return e.load==="weight"?(v?v+" lb":"weighted"):(e.load==="percent_1rm"?(v?v+"% 1RM":"% 1RM"):(e.load==="rpe"?(v?"RPE "+v:"RPE"):(e.load==="bodyweight"?"BW":"")))}
+  function sum(e,inG){
+    if(e.per) return (inG?"":e.per.length+" sets · ")+e.per.map(function(p){return p.t||"?"}).join("/")+" "+e.unit+(e.side?"/side":"");
+    if(e.target==="") return "Set target";
+    var l=loadStr(e,e.lv); return (inG?"":e.sets+" × ")+e.target+" "+e.unit+(e.side?"/side":"")+(l?" · "+l:"");
+  }
+  function flush(){var n=0; if(!S) return 0;
+    document.querySelectorAll(".wb-shell .wb-addin").forEach(function(inp){var v=inp.value.trim(); if(!v) return;
+      if(inp.dataset.add!=null) W()[+inp.dataset.add].items.push(parseLine(v)); else {var a=inp.dataset.addc.split("|").map(Number); addChild(a[0],a[1],v)}
+      inp.value=""; n++; S.dirty=true}); return n}
 
-  function dockH(){var c=$("chat"), h=c&&getComputedStyle(c).position==="fixed"?Math.ceil(c.getBoundingClientRect().height):0; document.documentElement.style.setProperty("--dock-h",h+"px")}
-  (function hookDock(){var c=$("chat"); if(!c) return setTimeout(hookDock,300); if(window.ResizeObserver) new ResizeObserver(dockH).observe(c); window.addEventListener("resize",dockH); dockH()})();
+  /* ---------- sets, reps and options editor ---------- */
+  function opts(list,cur){return list.map(function(o){return '<option value="'+esc(o[0])+'"'+(String(o[0])===String(cur)?" selected":"")+'>'+esc(o[1])+'</option>'}).join("")}
+  function rxHTML(e,path,inG){
+    var hasV=LU[e.load], word=inG?"round":"set", f=function(k){return 'data-wf="e:'+path+':'+k+'"'};
+    var loadSel='<select class="wb-mini" '+f("load")+' aria-label="Load type">'+opts(Object.keys(LOAD).map(function(k){return [k,LOAD[k]]}),e.load)+'</select>';
+    var core=e.per?"":(inG?"":'<div class="wb-rf"><span class="wb-lbl">Sets</span><div class="wb-step sm"><button '+at("rxSets",-1)+' aria-label="Fewer sets">&minus;</button><b>'+e.sets+'</b><button '+at("rxSets",1)+' aria-label="More sets">+</button></div></div>')
+      +'<div class="wb-rf"><span class="wb-lbl">Target</span><div class="wb-pair"><input class="wb-mini" value="'+esc(e.target)+'" '+f("target")+' inputmode="numeric" aria-label="Target"><select class="wb-mini" '+f("unit")+' aria-label="Unit">'+opts(UN[e.measure].map(function(u){return [u,u]}),e.unit)+'</select></div></div>'
+      +'<div class="wb-rf"><span class="wb-lbl">Load</span><div class="wb-pair">'+loadSel+(hasV?'<input class="wb-mini" value="'+esc(e.lv)+'" '+f("lv")+' inputmode="decimal" aria-label="Load amount"><span class="wb-u">'+hasV+'</span>':"")+'</div></div>';
+    var per=e.per?'<div><div class="wb-ph"><span>'+(inG?"Round":"Set")+'</span><span>Target ('+esc(e.unit)+')</span><span>Load'+(hasV?" ("+hasV+")":"")+'</span><span></span></div>'
+      +e.per.map(function(p,i){return '<div class="wb-ph"><b>'+(i+1)+'</b><input class="wb-mini" value="'+esc(p.t)+'" '+f("pt:"+i)+' inputmode="numeric" aria-label="Target for '+word+' '+(i+1)+'"><input class="wb-mini" value="'+esc(p.l)+'" '+f("pl:"+i)+(hasV?"":' disabled placeholder="none"')+' inputmode="decimal" aria-label="Load for '+word+' '+(i+1)+'">'+(inG?"<span></span>":'<button class="wb-x on" '+at("rxDelSet",i)+' aria-label="Remove set '+(i+1)+'">&times;</button>')+'</div>'}).join("")
+      +'<div class="wb-pact">'+(inG?"":'<button class="link" '+at("rxAddSet","")+'>+ Add set</button>')+'<button class="link" '+at("rxSame","")+'>Same for every '+word+'</button></div></div>':"";
+    return '<div class="wb-rxed"><div class="wb-rrow"><span class="wb-lbl">Measure</span><div class="wb-seg sm">'+MEAS.map(function(m){return '<button class="'+(e.measure===m[0]?"on":"")+'" '+at("rxMeasure",m[0])+' aria-pressed="'+(e.measure===m[0])+'">'+m[1]+'</button>'}).join("")+'</div>'
+      +'<button class="wb-pill'+(e.side?" on":"")+'" '+at("rxSide","")+' aria-pressed="'+e.side+'">per side</button><button class="btn pri sm wb-push" '+at("rxDone","")+'>Done</button></div>'
+      +'<div class="wb-rgrid">'+core+'<div class="wb-rf"><span class="wb-lbl">Tempo</span><input class="wb-mini w" value="'+esc(e.tempo)+'" placeholder="3-1-1" '+f("tempo")+' aria-label="Tempo"></div><div class="wb-rf"><span class="wb-lbl">Rest</span><div class="wb-pair"><input class="wb-mini" value="'+esc(e.rest)+'" '+f("rest")+' inputmode="numeric" aria-label="Rest in seconds"><span class="wb-u">sec</span></div></div>'+(e.per?'<div class="wb-rf"><span class="wb-lbl">Load</span><div class="wb-pair">'+loadSel+'</div></div>':"")+'</div>'
+      +per+(e.per?"":'<button class="link" '+at("rxPer","")+'>+ Different reps or load per '+word+'</button>')+optsHTML(e,path)+'</div>';
+  }
+  function optsHTML(e,path){
+    var chips=function(d){return e.alts.filter(function(a){return a.d===d}).map(function(a){return '<span class="wb-alt">'+esc(a.n)+'<button '+at("altDel",a.n)+' aria-label="Remove '+esc(a.n)+'">&times;</button></span>'}).join("")+'<input class="wb-altin" placeholder="+ Add '+d+'" data-alt="'+d+'" autocomplete="off" aria-label="Add an '+d+' option">'};
+    var ppl=roster(S), w=S.who[e.n]||{}, off=ppl.filter(function(p){return w[p]}).length;
+    var whoBox=!e.alts.length?"":(!ppl.length?'<div class="wb-u">Assign this program to set who is on which option.</div>'
+      :'<details class="wb-who"><summary>Who is on what · '+(off?off+" of "+ppl.length+" on another option":"all "+ppl.length+" on "+esc(e.n))+'</summary>'
+        +ppl.map(function(p){return '<div class="wb-land"><span>'+esc(pname(p))+'</span><select data-wf="who:'+esc(p)+'" aria-label="Option for '+esc(pname(p))+'"><option value="">'+esc(e.n)+'</option>'+e.alts.map(function(a){return '<option'+(w[p]===a.n?" selected":"")+'>'+esc(a.n)+'</option>'}).join("")+'</select></div>'}).join("")
+        +'<div class="wb-u wb-mt">A choice stays with the person every week until you change it.</div></details>');
+    return '<div class="wb-opts"><span class="wb-lbl">Progressions and regressions</span><div class="wb-orow"><span class="wb-od">Easier</span>'+chips("easier")+'</div><div class="wb-orow"><span class="wb-od">Harder</span>'+chips("harder")+'</div>'
+      +(e.alts.length?'<div class="wb-orow"><label class="wb-u"><input type="checkbox" class="wb-ck" data-wf="e:'+path+':pick"'+(e.pick?" checked":"")+'> Client can choose in the app</label><button class="link" '+at("altDefault","")+'>Save as the default for '+esc(e.n)+'</button></div><div class="wb-u">Each option uses the same sets and reps as '+esc(e.n)+'.</div>':"")+whoBox+'</div>';
+  }
 
-  /* ---------- custom movement details ---------- */
-  var MEAS=[["reps","Reps"],["s","Time"],["yd","Distance"],["cal","Calories"]];
-  function mvDef(){return DB.EX.filter(function(x){return x.id===st.mv})[0]}
-  A.wmvopen=function(id){grab(); st.mv=id; M.openPanel("wmv")};
-  M.panels.wmv=function(){var x=mvDef(); if(!x) return "";
-    return '<div class="sph"><div><h3>'+esc(x.name)+'</h3><div class="m">'+(x.fresh?"New movement":"Custom movement")+' in your gym&apos;s library. Every coach can use it. All fields are optional.</div></div>'+M.px+'</div><div class="spb"><div class="field"><label for="wmvVid">Demo video link</label><input id="wmvVid" type="url" inputmode="url" placeholder="https://" value="'+esc(x.videoUrl||"")+'"><div class="errmsg" id="wmvErr" hidden></div></div><div class="field"><label for="wmvNotes">Coaching notes</label><textarea id="wmvNotes" rows="5" placeholder="Cues, setup, common mistakes">'+esc(x.cues||"")+'</textarea></div><div class="field"><label for="wmvMeas">Default measure</label><select id="wmvMeas">'+MEAS.map(function(m){return '<option value="'+m[0]+'"'+(x.unit===m[0]?" selected":"")+'>'+m[1]+'</option>'}).join("")+'</select></div></div><div class="spf"><button class="btn pri" data-act="wmvsave">Save</button><button class="btn" data-act="wpclose">Cancel</button></div>'};
-  A.wmvsave=function(){var x=mvDef(); if(!x) return M.closePanel(); var v=$("wmvVid").value.trim(); if(v&&!/^https?:\/\/\S+$/i.test(v)){var er=$("wmvErr"); er.textContent="Use a full link that starts with https://"; er.hidden=false; return}
-    x.videoUrl=v; x.video=!!v; x.cues=$("wmvNotes").value.trim(); x.unit=$("wmvMeas").value; x.fresh=false; x.updated=TODAY; M.closePanel(); M.render(); M.toast(x.name+" saved to your library.")};
-  A.wpclose=function(){M.closePanel()};
+  /* ---------- rows, groups and workout cards ---------- */
+  function rowHTML(e,path,inG,tag){
+    var open=S.open===path, p=path.split("|"), d=exDef(e.n);
+    return '<div class="wb-ex"'+(inG?"":' data-drop="item|'+p[0]+'|'+p[1]+'"')+'><span class="wb-h" draggable="true" data-drag="'+path+'" title="Drag to move" aria-hidden="true">&#8942;&#8942;</span>'
+      +(inG?'<span class="wb-tag">'+tag+'</span>':'<input type="checkbox" class="wb-ck" data-wf="sel:'+path+'"'+(e.sel?" checked":"")+' aria-label="Select '+esc(e.n)+' to group">')
+      +'<input class="wb-n" value="'+esc(e.n)+'" data-wf="n:'+path+'" autocomplete="off" aria-label="Exercise name">'
+      +(d&&d.source==="Your gym"?'<button class="wb-ntag'+(d.wbNew?" new":"")+'" '+at("moveOpen",d.name)+' title="Movement details">'+(d.wbNew?"New":"Custom")+'</button>':"")
+      +(e.alts&&e.alts.length?'<button class="wb-ntag" '+at("rxOpen",path)+' title="Progressions and regressions">'+pl(e.alts.length,"option")+'</button>':"")
+      +'<button class="wb-sumb'+(e.target===""&&!e.per?" need":"")+(open?" on":"")+'" '+at("rxOpen",path)+' data-sum="'+path+'" aria-expanded="'+open+'">'+esc(sum(e,inG))+'</button>'
+      +'<button class="wb-x" '+at(inG?"delChild":"delItem",path)+' aria-label="Remove '+esc(e.n)+'">&times;</button></div>'+(open?rxHTML(e,path,inG):"");
+  }
+  function tally(w){var n=0,sets=0; w.items.forEach(function(it){ if(it.t==="ex"){n++; sets+=it.per?it.per.length:it.sets} else {n+=it.c.length; sets+=it.rounds*it.c.length} }); return {n:n,sets:sets}}
+  function compactHTML(w,wi,dayLabel){
+    var t=tally(w), rows=w.items.map(function(it){
+      if(it.t==="ex") return '<div class="wb-cr"><span>'+esc(it.n)+'</span><i>'+esc(sum(it,false))+'</i></div>';
+      return '<div class="wb-cg"><b>'+esc(it.title||KIND[it.k])+' · '+pl(it.rounds,"round")+'</b>'+it.c.map(function(c){return '<div class="wb-cr"><span>'+esc(c.n)+'</span><i>'+esc(sum(c,true))+'</i></div>'}).join("")+'</div>'}).join("");
+    return '<div class="wb-col wb-cmp" data-drop="end|'+wi+'" '+at("focusW",wi)+' data-wi="'+wi+'" role="button" tabindex="0" aria-label="Edit '+esc(w.name)+'"><div class="wb-colhead"><span class="wb-h" draggable="true" data-drag="w|'+wi+'" title="Drag to move this workout" aria-hidden="true">&#8942;&#8942;</span><span class="wb-letter">'+letter(wi)+'</span><b class="wb-cn">'+esc(w.name)+'</b>'+(dayLabel?'<span class="wb-daytag">'+dayLabel+'</span>':"")+'</div>'
+      +'<div class="wb-items">'+(rows||'<div class="wb-cr"><i>No exercises yet</i></div>')+'</div><div class="wb-stats">'+pl(t.n,"exercise")+' · '+t.sets+' sets · <span class="wb-lk">Click to edit</span></div></div>';
+  }
+  function workoutHTML(w,wi,dayLabel){
+    var gi=0, t=tally(w);
+    var items=w.items.map(function(it,ii){
+      if(it.t==="ex") return rowHTML(it,wi+"|"+ii,false);
+      var G=letter(gi++), id=wi+"|"+ii;
+      return '<div class="wb-grp" data-drop="grp|'+id+'"><div class="wb-ghead" data-drop="item|'+id+'"><span class="wb-h" draggable="true" data-drag="'+id+'" title="Drag to move" aria-hidden="true">&#8942;&#8942;</span><input class="wb-gname" value="'+esc(it.title)+'" placeholder="Name this group ('+G+')" data-wf="g:'+id+':title" aria-label="Group '+G+' name"><select class="wb-mini" data-wf="g:'+id+':k" aria-label="Group type">'+opts(Object.keys(KIND).map(function(k){return [k,KIND[k]]}),it.k)+'</select><button class="wb-x" '+at("delItem",id)+' aria-label="Remove group">&times;</button></div>'
+        +'<div class="wb-gsub"><div class="wb-step sm"><button '+at("gRounds",id+"|-1")+' aria-label="Fewer rounds">&minus;</button><b>'+it.rounds+'</b><button '+at("gRounds",id+"|1")+' aria-label="More rounds">+</button></div><span>rounds · rest</span><input class="wb-mini" value="'+esc(it.rest)+'" placeholder="0" data-wf="g:'+id+':rest" inputmode="numeric" aria-label="Rest between rounds in seconds"><span>sec</span><label><input type="checkbox" class="wb-ck" data-wf="g:'+id+':hold"'+(it.hold?" checked":"")+'> hold</label><button class="link wb-push" '+at("ungroup",id)+'>Ungroup</button></div>'
+        +it.c.map(function(c,ci){return rowHTML(c,id+"|"+ci,true,G+(ci+1))}).join("")
+        +'<input class="wb-addin" placeholder="Add exercise to this group" data-addc="'+id+'" autocomplete="off" aria-label="Add exercise to this group"></div>';
+    }).join("");
+    var nsel=w.items.filter(function(i){return i.t==="ex"&&i.sel}).length;
+    return '<div class="wb-col" data-drop="end|'+wi+'"><div class="wb-colhead"><span class="wb-h" draggable="true" data-drag="w|'+wi+'" title="Drag to move this workout" aria-hidden="true">&#8942;&#8942;</span><span class="wb-letter">'+letter(wi)+'</span><input class="wb-wname" value="'+esc(w.name)+'" data-wf="w:'+wi+'" aria-label="Workout name">'+(dayLabel?'<span class="wb-daytag">'+dayLabel+'</span>':"")
+      +(S.view==="week"?'<button class="btn sm" '+at("collapseW","")+' title="Close this workout (Esc)">Close</button>':"")
+      +'<details class="wb-menu"><summary class="wb-dots" aria-label="Workout options">&middot;&middot;&middot;</summary><div class="wb-pop"><button '+at("dupW",wi)+'>Duplicate workout</button><button '+at("allW",wi)+'>Copy to all weeks</button><button '+at("pasteOpen",wi)+'>Paste workout</button><button '+at("delW",wi)+'>Remove workout</button></div></details></div>'
+      +'<div class="wb-items">'+items+'</div>'
+      +(nsel?'<div class="wb-selbar">'+(nsel>1?'<b>'+nsel+' selected.</b> Group as '+["superset","circuit","group"].map(function(k){return '<button class="btn sm" '+at("groupSel",wi+"|"+k)+'>'+KIND[k]+'</button>'}).join(""):"Select 2 or more exercises to group them.")+'</div>':"")
+      +'<div class="wb-addrow"><input class="wb-addin" placeholder="'+(w.items.length?"Add exercise":"Add the first exercise, like Bench press 3x10")+'" data-add="'+wi+'" autocomplete="off" aria-label="Add exercise"></div>'
+      +'<div class="wb-quick">'+["warmup","superset","circuit","emom"].map(function(k){return '<button '+at("addG",wi+"|"+k)+'>+ '+KIND[k]+'</button>'}).join("")+'<button class="plain" '+at("pasteOpen",wi)+'>Paste workout</button></div>'
+      +'<div class="wb-stats">'+pl(t.n,"exercise")+' · '+t.sets+' total sets · about '+Math.max(5,Math.round(t.sets*1.5/5)*5)+' min</div></div>';
+  }
 
-  /* ---------- paste a workout ---------- */
-  var PASTE_EX="Bench press\n3x10\n\nShoulder Circuit 3x12 - 45s Rest\nDumbbell shoulder press\nLateral raise\nRear delt fly\n\nPlank 3x30s";
-  A.wpaste=function(){grab(); st.paste={di:st.day}; M.openPanel("wpaste")};
-  M.panels.wpaste=function(){var d=st.paste&&cur()&&wk().days[st.paste.di];
-    return '<div class="sph"><div><h3>Paste workout</h3><div class="m">Adds to '+esc(d?d.name:"this workout")+'.</div></div>'+M.px+'</div><div class="spb"><div class="field"><label for="wpText">Workout</label><textarea id="wpText" rows="14" placeholder="'+esc(PASTE_EX).replace(/\n/g,"&#10;")+'"></textarea><div class="errmsg" id="wpErr" hidden></div></div><div class="m wb-help"><p>One exercise per line, with sets on the same line or the next: <b>Bench press 3x10</b>. Use s, yd, m or cal for time, distance or calories.</p><p>A heading with sets or rounds starts a group, and the lines under it join it until a blank line: <b>Superset 3x15</b>, <b>Shoulder Circuit 3x12 - 45s Rest</b>, <b>EMOM 5 Rounds</b>, <b>Bike Intervals 6 Rounds - 90s</b>.</p><p>Names that are not in your library are added as custom movements.</p></div></div><div class="spf"><button class="btn pri" data-act="wpastego">Add to workout</button><button class="btn" data-act="wpclose">Cancel</button></div>'};
-  A.wpastego=function(){var d=st.paste&&wk().days[st.paste.di]; if(!d) return M.closePanel(); var txt=$("wpText").value, news=[], snap=JSON.stringify(d.items), items=parsePaste(txt,news);
-    if(!items.length){var er=$("wpErr"); er.textContent="Nothing to add yet. Put one exercise per line, like Bench press 3x10."; er.hidden=false; return}
-    Array.prototype.push.apply(d.items,items); st.day=st.paste.di; st.paste=null; M.closePanel(); M.render();
-    var n=items.reduce(function(a,it){return a+(it.g?it.items.length:1)},0);
-    M.toast("Added "+M.plural(n,"exercise")+(news.length?". New in your library: "+news.join(", "):"")+".",function(){d.items=JSON.parse(snap); M.render()})};
+  /* ---------- programs list ---------- */
+  function cnt(t){return t==="tpl"?WB.templates.length:WB.programs.filter(function(p){return t==="archived"?p.archived:!p.archived&&p.status===t}).length}
+  function tchip(t){return '<span class="wb-chip '+(t==="class"?"wb-tchip":"wb-tfill")+'">'+TYPE[t]+'</span>'}
+  function stchip(p){return p.archived?'<span class="wb-chip wb-arch">Archived</span>':'<span class="wb-chip wb-'+p.status+'">'+(p.status==="live"?"Live":"Draft")+'</span>'}
+  function th(c){return '<thead><tr>'+c.map(function(x){return '<th scope="col">'+x+'</th>'}).join("")+'</tr></thead>'}
+  function listHTML(tab){
+    if(tab==="tpl") return '<div class="wb-list"><div class="wb-twrap">'+(WB.templates.length?'<table class="wb-pt">'+th(["Template","Type","Workouts","Length","Layout",'<span class="sr-only">Actions</span>'])+'<tbody>'+WB.templates.map(function(t,i){
+        return '<tr '+at("useTpl",i)+' tabindex="0"><td class="pn">'+esc(t.name)+'</td><td>'+tchip(t.type)+'</td><td>'+esc(t.workouts.map(function(w){return w.name}).join(", "))+'</td><td>'+pl(t.n||4,"week")+'</td><td>'+(t.layout==="days"?"Set days":"Rotation A·B·C")+'</td><td class="op"><span class="wb-lk">Use template</span><button class="wb-x on" '+at("delTpl",i)+' aria-label="Remove template '+esc(t.name)+'">&times;</button></td></tr>'}).join("")+'</tbody></table>'
+      :'<div class="wb-empty">No templates yet. Open a program and choose Save as template.</div>')+'</div></div>';
+    var people=DB.CP?DB.CP.clients():M.people();
+    var bar='<div class="wb-fbar"><div class="wb-seg wb-lite" role="group" aria-label="Program type">'+[["all","All"],["person","Individual"],["class","Class"]].map(function(x){return '<button class="'+(L.type===x[0]?"on":"")+'" '+at("filter",x[0])+' aria-pressed="'+(L.type===x[0])+'">'+x[1]+'</button>'}).join("")+'</div>'
+      +'<select class="wb-csel" data-wf="lclient" aria-label="Filter by client"><option value="">All clients</option>'+people.slice().sort(function(a,b){return a.name<b.name?-1:1}).map(function(p){return '<option value="'+esc(p.id)+'"'+(L.client===p.id?" selected":"")+'>'+esc(p.name)+'</option>'}).join("")+'</select></div>';
+    var rows=WB.programs.filter(function(p){return (tab==="archived"?p.archived:!p.archived&&p.status===tab)&&(L.type==="all"||p.type===L.type)&&(!L.client||roster(p).indexOf(L.client)>=0)});
+    var label={live:"live",draft:"draft",archived:"archived"}[tab]||"";
+    return '<div class="wb-list">'+bar+'<div class="wb-twrap">'+(rows.length?'<table class="wb-pt">'+th(["Program","Type","For","Length","Days a week","Coach","Status",'<span class="sr-only">Open</span>'])+'<tbody>'+rows.map(function(p){
+        var ppl=roster(p), who=p.type==="person"?(ppl.length?esc(pname(ppl[0])):"Not assigned yet"):(hasA(p)?pl(ppl.length,"person","people")+" · "+esc(whoLine(p)):"Not assigned yet");
+        return '<tr '+at("open",p.id)+' tabindex="0"><td class="pn">'+esc(p.name)+'</td><td>'+tchip(p.type)+'</td><td>'+who+'</td><td>'+pl(p.weeks.length,"week")+'</td><td>'+p.weeks[0].length+'</td><td>'+esc(p.coach||"")+'</td><td>'+stchip(p)+'</td><td class="op"><span class="wb-lk">Open</span></td></tr>'}).join("")+'</tbody></table>'
+      :'<div class="wb-empty">No '+label+' programs'+(L.client||L.type!=="all"?" match these filters":" here yet")+'.'+(tab!=="archived"&&!L.client&&L.type==="all"?'<div class="wb-mt"><button class="btn pri" '+at("newOpen","")+'>New program</button></div>':"")+'</div>')+'</div></div>';
+  }
+
+  /* ---------- the editor ---------- */
+  function editHTML(){
+    var ppl=roster(S), has=hasA(S), mo=monday(), m=S.typeMsg, ws=W();
+    var h='<div class="wb-shell"><div class="wb-ehead"><button class="link wb-back" '+at("back","")+'>&#8249; Programs</button><input class="wb-pname" value="'+esc(S.name)+'" data-wf="p:name" aria-label="Program name">'+stchip(S)+'<span class="wb-sp"></span>'
+      +'<button class="btn" '+at("template","")+'>Save as template</button>'+(S.archived?'<button class="btn" '+at("restore","")+'>Restore</button>':'<button class="link" '+at("archive","")+'>Archive</button>')
+      +(has?'<button class="btn" '+at("assignOpen","")+'>'+(S.type==="person"?"Assigned to "+esc(pname(S.assigned[0])):esc(S.classes.length===1&&!S.extra.length?cl(S.classes[0]).name:"Assigned")+" · "+pl(ppl.length,"person","people"))+'</button>':'<button class="btn pri" '+at("assignOpen","")+'>Assign</button>')+'</div>';
+    h+='<div class="wb-meta"><div class="wb-field"><span class="wb-lbl">For</span><div class="wb-seg" role="group" aria-label="Program for">'+Object.keys(TYPE).map(function(t){return '<button class="'+(S.type===t?"on":"")+'" '+at("type",t)+' aria-pressed="'+(S.type===t)+'">'+TYPE[t]+'</button>'}).join("")+'</div></div>'
+      +'<div class="wb-field"><span class="wb-lbl">Layout</span><div class="wb-seg" role="group" aria-label="Layout"><button class="'+(S.layout==="rotation"?"on":"")+'" '+at("layout","rotation")+' aria-pressed="'+(S.layout==="rotation")+'">Rotation A·B·C</button><button class="'+(S.layout==="days"?"on":"")+'" '+at("layout","days")+' aria-pressed="'+(S.layout==="days")+'">Set days</button></div></div>'
+      +(m?'<div class="wb-warn" role="alert"><span>'+esc(m)+'</span><button class="btn sm" '+at("assignOpen","")+'>Open Assign</button></div>':"")
+      +(S.origin==="milton"&&S.status==="draft"?'<div class="wb-milton"><b>Milton built this from your prompt.</b> Review it, edit anything by hand, then assign it. It goes live when you assign.</div>':"")
+      +(S.status==="live"&&!S.archived?'<div class="wb-help wb-full">This program is live. Edits save as you make them and show up for everyone assigned.</div>':"")+'</div>';
+    h+='<div class="wb-bar"><span class="wb-lbl">Week</span>'+S.weeks.map(function(_,i){return '<button class="wb-wk'+(i===S.cur?" on":"")+'" '+at("week",i)+' aria-pressed="'+(i===S.cur)+'" aria-label="Week '+(i+1)+'">'+(i+1)+'</button>'}).join("")+'<button class="btn sm" '+at("addWeek","")+'>+ Week</button>'
+      +'<span class="wb-info">Week '+(S.cur+1)+' of '+S.weeks.length+(mo?" · "+dstr(mo)+" to "+dstr(plus(mo,6)):" · dates appear once assigned")+'</span>'
+      +'<div class="wb-seg" role="group" aria-label="View"><button class="'+(S.view==="week"?"on":"")+'" '+at("view","week")+'>Week</button><button class="'+(S.view==="day"?"on":"")+'" '+at("view","day")+'>Day</button></div>'
+      +'<details class="wb-menu"><summary class="btn sm">Copy week</summary><div class="wb-pop"><button '+at("copyNext","")+'>Copy to next week</button><button '+at("copyAll","")+'>Copy to all weeks</button></div></details></div>';
+    var dl=function(w){return S.layout==="days"?(mo?DAYS[w.day]+" "+plus(mo,w.day).getDate():DAYS[w.day]):""};
+    var tw=function(i){return i===S.fw?(ws.length<=1?"minmax(320px,720px)":"minmax(420px,2.6fr)"):"minmax(200px,1fr)"};
+    var card=function(w,i){return i===S.fw?workoutHTML(w,i,dl(w)):compactHTML(w,i,dl(w))};
+    if(S.view==="day"){
+      if(S.dayIdx>=ws.length) S.dayIdx=Math.max(0,ws.length-1);
+      if(ws.length) h+='<div class="wb-daynav"><button class="btn sm" '+at("dayStep",-1)+(S.dayIdx===0?" disabled":"")+'>&#8249; Previous</button>'+ws.map(function(w,i){return '<button class="wb-wk'+(i===S.dayIdx?" on":"")+'" '+at("dayPick",i)+'>'+letter(i)+' · '+esc(w.name)+'</button>'}).join("")+'<button class="btn sm" '+at("dayStep",1)+(S.dayIdx===ws.length-1?" disabled":"")+'>Next &#8250;</button><span class="wb-help">Rest days are skipped.</span></div>';
+      h+='<div class="wb-grid one">'+(ws.length?workoutHTML(ws[S.dayIdx],S.dayIdx,dl(ws[S.dayIdx])):'<div class="wb-rest"><div><button class="btn" '+at("addW","")+'>+ Add workout</button></div></div>')+'</div>';
+    } else {
+      if(S.fw>=ws.length) S.fw=-1;
+      if(S.layout==="rotation"){
+        var cols=ws.map(function(_,i){return tw(i)}).concat(ws.length<7?["minmax(130px,.6fr)"]:[]).join(" ");
+        h+='<div class="wb-grid" style="grid-template-columns:'+cols+'">'+ws.map(card).join("")+(ws.length<7?'<div class="wb-rest" data-drop="day|"><div><button class="btn sm" '+at("addW","")+'>+ Add workout</button><i>Next in the rotation: '+letter(ws.length)+'</i></div></div>':"")+'</div>';
+      } else {
+        var cols2=DAYS.map(function(d,di){var wi=ws.map(function(w){return w.day}).indexOf(di); return wi>=0?tw(wi):"minmax(84px,.45fr)"}).join(" ");
+        h+='<div class="wb-grid" style="grid-template-columns:'+cols2+'">'+DAYS.map(function(d,di){var wi=ws.map(function(w){return w.day}).indexOf(di);
+          return wi>=0?card(ws[wi],wi):'<div class="wb-rest" data-drop="day|'+di+'"><div><div class="d">'+d+(mo?" "+plus(mo,di).getDate():"")+'</div><button class="btn sm" '+at("addW",di)+' aria-label="Add workout on '+d+'">+ Add</button><i>Rest</i></div></div>'}).join("")+'</div>';
+      }
+    }
+    h+='</div>';
+    if(done) h+='<div class="wb-dscrim" '+at("doneClose","")+'></div><div class="wb-done" role="dialog" aria-modal="true" aria-labelledby="wbDoneT"><div class="wb-tick" aria-hidden="true">&#10003;</div><h2 id="wbDoneT">'+esc(done.title)+'</h2><p class="dn">'+esc(done.name)+'</p><ul>'+done.lines.map(function(l){return '<li>'+esc(l)+'</li>'}).join("")+'</ul>'
+      +'<div class="wb-dact"><button class="btn pri" '+at("doneList","")+'>'+(done.kind==="tpl"?"View templates":"Back to programs")+'</button><button class="btn" '+at("doneClose","")+'>Keep editing</button>'+(done.undo?'<button class="link" '+at("doneUndo","")+'>Undo</button>':"")+'</div></div>';
+    return h;
+  }
+
+  /* ---------- side panels ---------- */
+  function seg(list,cur,fn){return '<div class="wb-seg">'+list.map(function(x){return '<button class="'+(cur===x[0]?"on":"")+'" '+at(fn,x[0])+' aria-pressed="'+(cur===x[0])+'">'+x[1]+'</button>'}).join("")+'</div>'}
+  function foot(btn,label,dis){return '</div><div class="spf"><button class="btn pri" '+at(btn,"")+(dis?" disabled":"")+'>'+label+'</button><button class="btn" data-act="pclose">Cancel</button></div>'}
+  M.panels.wbnew=function(){
+    if(!N) return "";
+    var h='<div class="sph"><div><h3>New program</h3><div class="m">You can change the length, who it is for and the layout any time.</div></div>'+M.px+'</div><div class="spb wb-pb">';
+    h+='<div><span class="wb-lbl">Starting point</span><div class="wb-cards">'+[["blank","Start blank","Empty week grid, build by hand"],["template","From a template","Your saved programs"]].map(function(s){return '<button class="wb-card'+(N.start===s[0]?" on":"")+'" '+at("nStart",s[0])+' aria-pressed="'+(N.start===s[0])+'"><b>'+s[1]+'</b><span>'+s[2]+'</span></button>'}).join("")+'</div></div>';
+    if(N.start==="template") h+=WB.templates.length?'<div><label class="wb-lbl" for="wbntpl">Template</label><select class="wb-inp" id="wbntpl">'+WB.templates.map(function(t,i){return '<option value="'+i+'"'+(N.tpl===i?" selected":"")+'>'+esc(t.name)+'</option>'}).join("")+'</select></div>':'<div class="wb-help">No templates yet. Open a program and choose Save as template.</div>';
+    h+='<div><label class="wb-lbl" for="wbnname">Program name</label><input class="wb-inp" id="wbnname" placeholder="e.g. Hypertrophy block" value="'+esc(N.name)+'" autocomplete="off"></div>';
+    h+='<div><span class="wb-lbl">Length</span><div class="wb-step"><button '+at("nWeeks",-1)+' aria-label="Fewer weeks">&minus;</button><b>'+pl(N.weeks,"week")+'</b><button '+at("nWeeks",1)+' aria-label="More weeks">+</button></div></div>';
+    h+='<div><span class="wb-lbl">For</span>'+seg([["person","Individual"],["class","Class"]],N.type,"nType")+'<div class="wb-help">Individual is written for one person. Class is followed by everyone on a class roster from your Schedule.</div></div>';
+    return h+foot("nCreate","Open editor");
+  };
+  M.panels.wbmove=function(){
+    if(!MV) return "";
+    var h='<div class="sph"><div><h3>Movement details</h3><div class="m">'+esc(MV.name)+'</div></div>'+M.px+'</div><div class="spb wb-pb">';
+    h+='<div class="wb-help">Saved in your gym\'s library, so every coach can find it by name. It also shows on the Library page. Everything below is optional.</div>';
+    h+='<div><label class="wb-lbl" for="wbmvid">Demo video link</label><input class="wb-inp" id="wbmvid" placeholder="https://" value="'+esc(MV.video)+'" autocomplete="off"></div>';
+    h+='<div><label class="wb-lbl" for="wbmnotes">Coaching notes</label><textarea class="wb-inp short" id="wbmnotes" placeholder="Cues the client sees with this movement">'+esc(MV.notes)+'</textarea></div>';
+    h+='<div><span class="wb-lbl">Default measure</span>'+seg(MEAS,MV.measure,"mMeasure")+'<div class="wb-help">Used when you add this movement without typing sets.</div></div>';
+    return h+foot("moveSave","Save movement");
+  };
+  M.panels.wbpaste=function(){
+    if(!PASTE||!S) return "";
+    var w=W()[PASTE.wi]; if(!w) return "";
+    var h='<div class="sph"><div><h3>Paste workout</h3><div class="m">Into '+letter(PASTE.wi)+' · '+esc(w.name)+'</div></div>'+M.px+'</div><div class="spb wb-pb">';
+    h+='<div><label class="wb-lbl" for="wbpaste">Workout</label><textarea class="wb-inp mono" id="wbpaste" placeholder="Bench press&#10;3x10&#10;Incline dumbbell press&#10;3x12&#10;Superset 3x15&#10;Triceps pushdown&#10;Biceps curl&#10;Shoulder Circuit 3x12 - 45s rest&#10;Dumbbell shoulder press&#10;Lateral raise"></textarea>';
+    h+='<div class="wb-help">Exercise on one line, sets and reps on the next. A group heading carries the sets for everything under it.</div></div>';
+    return h+foot("pasteDo","Add to workout");
+  };
+  M.panels.wbassign=function(){
+    if(!P||!S) return "";
+    var q=(P.q||"").toLowerCase(), rot=S.layout==="rotation", dup=!rot&&P.days.some(function(d,i){return P.days.indexOf(d)!==i});
+    var fromCls=[]; P.classes.forEach(function(id){cl(id).roster().forEach(function(x){if(fromCls.indexOf(x)<0) fromCls.push(x)})});
+    var names=fromCls.concat(P.extra.filter(function(x){return fromCls.indexOf(x)<0})), has=S.type==="person"?P.assigned.length:P.classes.length+P.extra.length;
+    var sel=S.type==="person"?P.assigned:P.extra;
+    var hits=q?M.people().filter(function(p){return !p.unnamed&&p.name.toLowerCase().indexOf(q)>=0&&sel.indexOf(p.id)<0}).sort(function(a,b){return a.name.toLowerCase().indexOf(q)-b.name.toLowerCase().indexOf(q)}).slice(0,6):[];
+    var plist=function(multi){
+      return sel.map(function(id){return '<div class="wb-person"><span>'+esc(pname(id))+'</span><button '+at(multi?"pxDel":"pDel",id)+' aria-label="Remove '+esc(pname(id))+'">&times;</button></div>'}).join("")
+        +(!multi&&sel.length?"":'<input class="wb-inp wb-mt" id="wbpq" placeholder="'+(multi&&sel.length?"Add another client":"Type a client\'s name")+'" value="'+esc(P.q||"")+'" autocomplete="off" aria-label="Find a client">')
+        +(q?'<div class="wb-sugg">'+(hits.length?hits.map(function(p){var lock=multi&&fromCls.indexOf(p.id)>=0, c=inCls(p.id); return '<button '+at("ppPick",p.id)+(lock?" disabled":"")+'><b>'+esc(p.name)+'</b><small>'+(lock?"Already on the roster from a class":(c.length?esc(c.join(", ")):"Not in a class"))+'</small></button>'}).join(""):'<div class="wb-help wb-pad">No client matches that name.</div>')+'</div>':"");
+    };
+    var who=S.type==="person"?'<div><label class="wb-lbl" for="wbpq">Person'+(P.assigned.length?" · "+esc(pname(P.assigned[0])):"")+'</label>'+plist(false)+'<div class="wb-help">An individual program is written for one person, whether they train one on one or in a semi-private session. To reuse it for someone else, save it as a template.</div></div>'
+      :'<div><span class="wb-lbl">Classes, from your Schedule</span>'+CLASSES.map(function(c){var on=P.classes.indexOf(c.id)>=0; return '<label class="wb-cls'+(on?" on":"")+'"><input type="checkbox" class="wb-ck" data-wbpcls="'+c.id+'"'+(on?" checked":"")+'><span><b>'+esc(c.name)+'</b><small>'+esc(clsLine(c))+'</small></span></label>'}).join("")
+        +'<div class="wb-help">A class roster comes from Schedule. Anyone who joins or leaves gets or loses this program automatically.</div></div>'
+        +'<div><label class="wb-lbl" for="wbpq">People, added by hand'+(P.extra.length?" · "+P.extra.length:"")+'</label>'+plist(true)+'<div class="wb-help">For anyone who should follow this program without being in one of those classes.</div></div>'
+        +(names.length?'<div><span class="wb-lbl">Roster · '+pl(names.length,"person","people")+'</span><div class="wb-names">'+fromCls.length+' from classes, '+P.extra.filter(function(x){return fromCls.indexOf(x)<0}).length+' added by hand</div></div>':"");
+    var train=rot?'<div><span class="wb-lbl">Schedule</span><div class="wb-help">Rotation A·B·C has no set days. They work through the workouts in order, whenever they train that week.</div></div>'
+      :'<div><span class="wb-lbl">Training days</span>'+S.weeks[0].map(function(w,i){return '<div class="wb-land"><span>'+letter(i)+' · '+esc(w.name)+'</span><select data-wbpday="'+i+'" aria-label="Day for '+esc(w.name)+'">'+opts(DAYS.map(function(d,di){return [di,d]}),P.days[i])+'</select></div>'}).join("")
+        +(dup?'<div class="wb-err" role="alert">Two workouts land on the same day. Pick a different day for one.</div>':'<div class="wb-help">Same days every week. For a class, these start from the days it meets in Schedule.</div>')+'</div>';
+    var h='<div class="sph"><div><h3>Assign</h3><div class="m">'+esc(S.name)+'</div></div>'+M.px+'</div><div class="spb wb-pb">'+who
+      +'<div><label class="wb-lbl" for="wbpstart">Start date</label><input class="wb-inp" type="date" id="wbpstart" value="'+esc(P.start)+'"></div>'+train;
+    return h+foot("pSave",S.status==="draft"&&has?"Assign and go live":"Save",dup);
+  };
+  function panel(name){M.openPanel(name); setTimeout(function(){var f=document.querySelector("#wbnname,#wbpaste,#wbpq,#wbmvid"); if(f) f.focus()},0)}
+
+  /* ---------- actions (data-act="wb" data-id="name:arg") ---------- */
+  var X={
+    filter:function(t){L.type=t; M.render()},
+    open:function(id){var p=prog(id); if(!p) return; p.typeMsg=null; p.open=null; p.cur=0; p.view="week"; p.fw=p.weeks[0].length===1?0:-1; done=null; M.go({page:"workouts",id:id}); window.scrollTo(0,0)},
+    back:function(){var t=S?(S.archived?"archived":S.status):"live"; done=null; M.closePanel(); M.go({page:"workouts",tab:t})},
+    newOpen:function(){N={start:"blank",name:"",weeks:4,type:"person",tpl:0}; panel("wbnew")},
+    useTpl:function(i){var t=WB.templates[+i]; if(!t) return; N={start:"template",name:"",weeks:t.n||4,type:t.type||"person",tpl:+i}; panel("wbnew")},
+    nStart:function(s){N.start=s; M.renderPanel()},
+    nType:function(t){N.type=t; M.renderPanel()},
+    nWeeks:function(d){N.weeks=Math.min(12,Math.max(1,N.weeks+ +d)); M.renderPanel()},
+    nCreate:function(){
+      var t=N.start==="template"?WB.templates[N.tpl]:null, ws=t?clone(t.workouts):[{name:"Workout A",day:0,items:[]}];
+      ws.forEach(function(w,i){ if(w.day==null) w.day=SPREAD[ws.length][i] });
+      var p=blankProg({name:N.name.trim()||(t?t.name:"Untitled program"),type:N.type,origin:t?"template":"blank",layout:t&&t.layout?t.layout:"rotation",weeks:Array.from({length:N.weeks},function(){return clone(ws)})});
+      p.fw=0; WB.programs.unshift(p); N=null; M.closePanel(); M.go({page:"workouts",id:p.id}); window.scrollTo(0,0);
+      if(!p.weeks[0][0].items.length){var a=document.querySelector('[data-add="0"]'); if(a) a.focus()}
+      M.toast("Draft created. Nobody sees it until you assign it.");
+    },
+    template:function(){
+      var t={name:S.name,n:S.weeks.length,type:S.type,layout:S.layout,workouts:clone(S.weeks[0]).map(function(w){return {name:w.name,day:w.day,items:w.items}})}, i=WB.templates.map(function(x){return x.name}).indexOf(t.name), k=t.workouts.length;
+      if(i>=0) WB.templates[i]=t; else WB.templates.push(t);
+      done={kind:"tpl",name:S.name,title:i>=0?"Template updated.":"Saved as a template.",lines:[pl(t.n,"week")+" · "+pl(k,"workout")+" · "+(t.layout==="rotation"?"Rotation A·B·C":"Set days"),"Find it under Templates, or pick it when you start a new program.","Nobody is assigned to a template. This program stays as it is."]};
+      re();
+    },
+    archive:function(){var t=S.status; snap(); S.archived=true; S.dirty=true; syncAll(); M.go({page:"workouts",tab:t}); M.toast("Program archived.",undo)},
+    restore:function(){act(function(){S.archived=false},"Program restored.")},
+    type:function(t){ if(t===S.type) return;
+      if(hasA(S)){S.typeMsg=S.type==="person"?"This program is assigned to "+pname(S.assigned[0])+". Remove them in Assign, then switch to Class.":"This program is assigned to "+pl(roster(S).length,"person","people")+". Clear the classes and people in Assign, then switch to Individual."; re(); return}
+      act(function(){S.type=t; S.typeMsg=null},"Changed to "+TYPE[t]+". Workouts stay the same.")},
+    layout:function(l){S.open=null; S.layout=l; S.dirty=true; re()},
+    week:function(i){S.open=null; S.cur=+i; re()},
+    view:function(v){S.open=null; S.view=v; re()},
+    dayStep:function(d){S.open=null; S.dayIdx+=+d; re()},
+    dayPick:function(i){S.open=null; S.dayIdx=+i; re()},
+    addWeek:function(){var n=S.weeks.length+1; act(function(){S.weeks.push(clone(S.weeks[0])); S.cur=S.weeks.length-1},"Week "+n+" added as a copy of Week 1.")},
+    copyNext:function(){var c=S.cur; act(function(){ if(c===S.weeks.length-1) S.weeks.push(clone(W())); else S.weeks[c+1]=clone(W()) },"Week "+(c+1)+" copied to Week "+(c+2)+".")},
+    copyAll:function(){var c=S.cur; act(function(){var w=W(); S.weeks=S.weeks.map(function(){return clone(w)})},"Week "+(c+1)+" copied to all weeks.")},
+    addW:function(d){var ws=W(); if(ws.length>=7) return; var w={name:"",day:0,items:[]};
+      if(d!==undefined&&d!=="") w.day=+d; else if(!S.start){ws.push(w); ws.forEach(function(x,i){x.day=SPREAD[ws.length][i]})} else w.day=freeDay(ws);
+      if(ws.indexOf(w)<0) ws.push(w);
+      var k=0; while(ws.some(function(x){return x.name==="Workout "+letter(k)})) k++; w.name="Workout "+letter(k);
+      ws.sort(byDay); S.fw=ws.indexOf(w); S.dayIdx=S.fw; S.open=null; S.dirty=true; re('[data-add="'+S.fw+'"]')},
+    focusW:function(i){S.fw=+i; S.open=null; re()},
+    collapseW:function(){S.fw=-1; S.open=null; re()},
+    moveOpen:function(n){var d=exDef(n); if(!d) return; MV={name:d.name,video:d.videoUrl||"",notes:d.cues||"",measure:measureOf(d.unit)}; panel("wbmove")},
+    mMeasure:function(m){MV.measure=m; M.renderPanel()},
+    moveSave:function(){var d=exDef(MV.name); if(d){d.videoUrl=MV.video.trim(); d.video=!!d.videoUrl||d.video; d.cues=MV.notes.trim(); d.unit=UN[MV.measure][0]; d.wbNew=false; d.updated=TODAY}
+      MV=null; M.closePanel(); re(); M.toast("Saved to your library.")},
+    dupW:function(wi){act(function(){var ws=W(); if(ws.length>=7) return; var c=clone(ws[+wi]); c.name+=" copy"; c.day=freeDay(ws); ws.push(c); resort(ws)},"Workout duplicated.")},
+    allW:function(wi){act(function(){var w=W()[+wi]; S.weeks.forEach(function(wk,i){ if(i===S.cur) return; var j=wk.map(function(x){return x.day}).indexOf(w.day); if(j>=0) wk[j]=clone(w); else {wk.push(clone(w)); wk.sort(byDay)} })},"Copied to all weeks.")},
+    delW:function(wi){act(function(){W().splice(+wi,1); S.fw=-1},"Workout removed.")},
+    addG:function(a){var p=a.split("|"), wi=+p[0]; W()[wi].items.push(grp(p[1],3,"",[])); S.dirty=true; re('[data-addc="'+wi+'|'+(W()[wi].items.length-1)+'"]')},
+    delItem:function(a){var p=a.split("|").map(Number); act(function(){W()[p[0]].items.splice(p[1],1)},"Removed.")},
+    delChild:function(a){var p=a.split("|").map(Number); act(function(){W()[p[0]].items[p[1]].c.splice(p[2],1)},"Removed.")},
+    rxOpen:function(p){S.open=S.open===p?null:p; re()},
+    rxDone:function(){var p=S.open; S.open=null; re(p?'[data-sum="'+p+'"]':null)},
+    rxMeasure:function(m){var e=getE(S.open); e.measure=m; e.unit=UN[m][0]; S.dirty=true; re()},
+    rxSide:function(){var e=getE(S.open); e.side=!e.side; S.dirty=true; re()},
+    rxSets:function(d){var e=getE(S.open); e.sets=Math.max(1,e.sets+ +d); S.dirty=true; re()},
+    rxPer:function(){var e=getE(S.open), p=S.open.split("|"), n=p.length===3?W()[p[0]].items[p[1]].rounds:e.sets; e.per=Array.from({length:n},function(){return {t:e.target,l:e.lv}}); S.dirty=true; re()},
+    rxSame:function(){var e=getE(S.open); if(e.per[0]){e.target=e.per[0].t; e.lv=e.per[0].l} e.per=null; S.dirty=true; re()},
+    rxAddSet:function(){var e=getE(S.open); e.per.push(Object.assign({},e.per[e.per.length-1]||{t:"",l:""})); e.sets=e.per.length; S.dirty=true; re()},
+    rxDelSet:function(i){var e=getE(S.open); if(e.per.length>1){e.per.splice(+i,1); e.sets=e.per.length} S.dirty=true; re()},
+    gRounds:function(a){var p=a.split("|").map(Number), g=W()[p[0]].items[p[1]]; g.rounds=Math.max(1,g.rounds+p[2]);
+      g.c.forEach(function(c){ if(c.per){while(c.per.length<g.rounds) c.per.push(Object.assign({},c.per[c.per.length-1])); c.per.length=g.rounds} }); S.dirty=true; re()},
+    ungroup:function(a){var p=a.split("|").map(Number); act(function(){var g=W()[p[0]].items[p[1]]; W()[p[0]].items.splice.apply(W()[p[0]].items,[p[1],1].concat(g.c.map(function(c){return Object.assign(c,{sets:c.per?c.per.length:g.rounds})})))},"Ungrouped.")},
+    groupSel:function(a){var p=a.split("|"); act(function(){var w=W()[+p[0]], sel=w.items.filter(function(i){return i.t==="ex"&&i.sel}), i0=w.items.indexOf(sel[0]);
+      sel.forEach(function(s){s.sel=false}); w.items=w.items.filter(function(i){return sel.indexOf(i)<0}); w.items.splice(i0,0,grp(p[1],sel[0].per?sel[0].per.length:sel[0].sets,"",sel))},"Grouped.")},
+    pasteOpen:function(wi){PASTE={wi:+wi}; panel("wbpaste")},
+    pasteDo:function(){var ta=$("wbpaste"), items=parsePaste(ta?ta.value:""), wi=PASTE.wi, nw=0;
+      if(!items.length){M.toast("Nothing to add yet."); return}
+      items.forEach(function(it){(it.t==="ex"?[it]:it.c).forEach(function(x){ if(reg(x)) nw++; applyAlts(x) })}); lastNew=null; PASTE=null; M.closePanel();
+      act(function(){W()[wi].items=W()[wi].items.concat(items)},pl(items.length,"item")+" added."+(nw?" "+nw+" new to your library.":""))},
+    assignOpen:function(){P={assigned:S.assigned.slice(),classes:S.classes.slice(),extra:(S.extra||[]).slice(),start:S.start||nextMonday(),days:S.weeks[0].map(function(w){return w.day}),q:""};
+      if(S.type==="class"&&!S.classes.length&&S.layout==="days"){} panel("wbassign")},
+    ppPick:function(id){ if(S.type==="person") P.assigned=[id]; else if(P.extra.indexOf(id)<0) P.extra.push(id); P.q=""; M.renderPanel(); var q=$("wbpq"); if(q) q.focus()},
+    pDel:function(){P.assigned=[]; M.renderPanel(); var q=$("wbpq"); if(q) q.focus()},
+    pxDel:function(id){P.extra=P.extra.filter(function(x){return x!==id}); M.renderPanel()},
+    pSave:function(){
+      var was=S.status, st=$("wbpstart"); if(st) P.start=st.value;
+      snap(); S.assigned=P.assigned; S.classes=P.classes; S.extra=P.extra.filter(function(n){return !P.classes.some(function(id){return cl(id).roster().indexOf(n)>=0})}); S.start=P.start; S.typeMsg=null; S.dirty=true;
+      if(S.layout==="days") S.weeks.forEach(function(wk){wk.forEach(function(w,i){ if(P.days[i]!==undefined) w.day=P.days[i] }); wk.sort(byDay)});
+      P=null; M.closePanel();
+      if(hasA(S)&&S.start){
+        S.status="live"; var ppl=roster(S), k=S.weeks[0].length;
+        done={kind:"assign",undo:true,name:S.name,title:was==="draft"?"Assigned. This program is live.":"Assignment updated.",lines:[
+          S.type==="person"?"For "+pname(ppl[0]):"For "+whoLine(S)+" · "+pl(ppl.length,"person","people"),
+          "Starts "+dstr(dObj(S.start))+" · "+pl(S.weeks.length,"week")+" · "+pl(k,"workout")+" a week",
+          S.layout==="rotation"?"Rotation A·B·C: they work through the workouts in order.":"Set days: "+S.weeks[0].map(function(w){return DAYS[w.day]}).join(", ")]
+            .concat(S.type==="person"?["It shows on "+M.first(pname(ppl[0]))+"'s Coaching card and Program history"+(S.start>TODAY?" from "+dstr(dObj(S.start))+".":" now.")]:[])};
+        re();
+      } else {re(); M.toast("Saved.",undo)}
+    },
+    altDel:function(n){var e=getE(S.open); e.alts=e.alts.filter(function(a){return a.n!==n}); var w=S.who[e.n]; if(w) Object.keys(w).forEach(function(k){ if(w[k]===n) delete w[k] }); S.dirty=true; re()},
+    altDefault:function(){var e=getE(S.open); WB.alts[e.n]=clone(e.alts); M.toast("Saved. "+e.n+" brings these options every time you add it.")},
+    doneClose:function(){done=null; re()},
+    doneUndo:function(){done=null; undo()},
+    doneList:function(){var k=done.kind; done=null; M.go({page:"workouts",tab:k==="tpl"?"tpl":(S.archived?"archived":S.status)})},
+    delTpl:function(i){act(function(){WB.templates.splice(+i,1)},"Template removed.")}
+  };
+  function addAlt(d,name){var e=getE(S.open), o={n:name}; reg(o); if(o.n.toLowerCase()!==e.n.toLowerCase()&&!e.alts.some(function(a){return a.n===o.n})) e.alts.push({n:o.n,d:d}); S.dirty=true; re('[data-alt="'+d+'"]'); said()}
+  M.acts.wb=function(id,el){
+    if(el&&el.disabled) return;
+    S=M.route.page==="workouts"&&M.route.id?prog(M.route.id):null;
+    var s=String(id), i=s.indexOf(":"), name=s.slice(0,i), fn=X[name];
+    if(S&&name!=="rxOpen"&&flush()){lastNew=null}
+    if(fn) fn(s.slice(i+1));
+  };
+  M.acts.wbnew=function(){X.newOpen()};
+
+  /* ---------- typed fields ---------- */
+  function field(f,v,commit){
+    var a=f.split(":"), k=a[0], e; S.dirty=true;
+    if(k==="p"){S.name=v; return}
+    if(k==="w"){W()[+a[1]].name=v; return}
+    if(k==="sel"){getE(a[1]).sel=v; re('[data-wf="'+f+'"]'); return}
+    if(k==="who"){e=getE(S.open); var w=S.who[e.n]=S.who[e.n]||{}; if(v) w[a[1]]=v; else delete w[a[1]]; return}
+    if(k==="n"){e=getE(a[1]); if(commit){ if(!String(v).trim()){re(); return} e.n=v; reg(e); e.alts=[]; applyAlts(e); re(); said()} return}
+    if(k==="g"){var g=getE(a[1]); g[a[2]]=v; if(commit&&a[2]!=="title"&&a[2]!=="rest") re('[data-wf="'+f+'"]'); return}
+    if(k==="e"){e=getE(a[1]); var fld=a[2];
+      if(fld==="pt"||fld==="pl") e.per[+a[3]][fld==="pt"?"t":"l"]=v; else e[fld]=v;
+      if(commit&&(fld==="unit"||fld==="load")){ if(fld==="load"&&!LU[v]) e.lv=""; re('[data-wf="'+f+'"]'); return }
+      var sb=document.querySelector('[data-sum="'+a[1]+'"]'); if(sb){sb.textContent=sum(e,a[1].split("|").length===3); sb.classList.toggle("need",e.target===""&&!e.per)}
+    }
+  }
+  M.inputs.push(function(t){
+    if(M.route.page!=="workouts") return;
+    if(t.id==="wbpq"&&P){P.q=t.value; M.renderPanel(); var q=$("wbpq"); if(q){q.focus(); q.setSelectionRange(q.value.length,q.value.length)} return}
+    if(t.id==="wbnname"&&N){N.name=t.value; return}
+    if(t.id==="wbmvid"&&MV){MV.video=t.value; return}
+    if(t.id==="wbmnotes"&&MV){MV.notes=t.value; return}
+    S=M.route.id?prog(M.route.id):null; if(!S) return;
+    if(t.classList.contains("wb-addin")||t.classList.contains("wb-altin")){acUpdate(t); return}
+    var f=t.dataset.wf; if(!f||t.type==="checkbox"||t.tagName==="SELECT") return;
+    if(t.classList.contains("wb-n")){acUpdate(t); return}
+    field(f,t.value,false);
+  });
+  M.changes.push(function(t){
+    if(M.route.page!=="workouts") return;
+    if(t.id==="wbntpl"&&N){N.tpl=+t.value; return}
+    if(t.id==="wbpstart"&&P){P.start=t.value; return}
+    if(t.dataset.wbpday!=null&&P){P.days[+t.dataset.wbpday]=+t.value; M.renderPanel(); return}
+    if(t.dataset.wbpcls&&P){var id=t.dataset.wbpcls; P.classes=P.classes.filter(function(x){return x!==id}); if(t.checked) P.classes.push(id); M.renderPanel(); return}
+    if(t.dataset.wf==="lclient"){L.client=t.value; M.render(); return}
+    S=M.route.id?prog(M.route.id):null; var f=t.dataset.wf; if(!f||!S) return;
+    if(t.type==="checkbox") field(f,t.checked,true);
+    else if(t.tagName==="SELECT") field(f,t.value,true);
+    else if(t.classList.contains("wb-n")) setTimeout(function(){ if(!ac.picking) field(f,t.value,true) },0);
+    else if(f.split(":")[0]==="w"||f==="p:name") re();
+  });
+
+  /* ---------- exercise autocomplete from the shared list ---------- */
+  var acBox=document.createElement("div"); acBox.className="wb-ac"; acBox.setAttribute("role","listbox"); acBox.setAttribute("aria-label","Exercises"); document.body.appendChild(acBox);
+  function toks(q){return q.toLowerCase().split(/\s+/).filter(Boolean).map(function(t){return ALIAS[t]||t})}
+  function acHide(){ac={el:null,list:[],hi:-1}; acBox.classList.remove("on")}
+  function acDraw(){
+    if(!ac.list.length||!ac.el){acBox.classList.remove("on"); return}
+    var r=ac.el.getBoundingClientRect(); acBox.style.left=r.left+"px"; acBox.style.top=(r.bottom+4)+"px"; acBox.style.width=Math.max(r.width,260)+"px";
+    acBox.innerHTML=ac.list.map(function(o,i){var d=!o.create&&exDef(o.n); return '<button type="button" class="'+(i===ac.hi?"hi ":"")+(o.create?"mk":"")+'" data-ac="'+i+'" role="option" aria-selected="'+(i===ac.hi)+'">'+(o.create?'+ Add "'+esc(o.n)+'" as a new movement':esc(o.n)+(d?'<span class="ctag">'+esc(d.source==="Your gym"?"Your gym":d.move)+'</span>':""))+'</button>'}).join("")+'<small>From your exercise library</small>';
+    acBox.classList.add("on");
+  }
+  function acUpdate(inp){
+    var isName=inp.classList.contains("wb-n")||inp.classList.contains("wb-altin"), m=inp.value.match(/^(.*?)(\s+\d.*)?$/), raw=(isName?inp.value:(m?m[1]:inp.value)).trim(), q=raw.toLowerCase(), tk=toks(q);
+    ac.el=inp; ac.hi=-1; ac.list=[];
+    if(q.length>=2&&(isName||!(m&&m[2]))){
+      var names=DB.EX.map(function(x){return x.name}), exact=names.some(function(n){return n.toLowerCase()===q});
+      var key=function(n){var i=n.toLowerCase().indexOf(tk[0]); return i<0?99:i};
+      ac.list=names.filter(function(n){var l=n.toLowerCase(); return l!==q&&tk.every(function(t){return t.split(" ").every(function(w){return l.indexOf(w)>=0})})}).sort(function(x,y){return key(x)-key(y)}).slice(0,6).map(function(n){return {n:n}});
+      if(!exact) ac.list.push({n:nice(raw),create:true});
+    }
+    acDraw();
+  }
+  function acPick(i){
+    var o=ac.list[i], inp=ac.el; if(!o||!inp) return; var name=o.n;
+    ac.picking=true; setTimeout(function(){ac.picking=false},300);
+    if(o.create&&!exDef(name)) reg({n:name});
+    acHide();
+    if(inp.dataset.alt){addAlt(inp.dataset.alt,name); return}
+    if(inp.dataset.addc!=null){var a=inp.dataset.addc.split("|").map(Number); inp.value=""; addChild(a[0],a[1],name); S.dirty=true; re('[data-addc="'+inp.dataset.addc+'"]'); said(); return}
+    if(inp.dataset.wf){var x=getE(inp.dataset.wf.split(":")[1]); x.n=name; x.alts=[]; applyAlts(x); S.dirty=true; re('[data-wf="'+inp.dataset.wf+'"]'); said(); return}
+    var wi=+inp.dataset.add, mm=inp.value.match(/\s+(\d+\s*x\s*\d+\s*[a-z]*)$/i), e=parseLine(name+(mm?" "+mm[1]:"")); inp.value="";
+    W()[wi].items.push(e); S.dirty=true; S.open=e.target===""?wi+"|"+(W()[wi].items.length-1):null;
+    re(S.open?'[data-wf="e:'+S.open+':target"]':'[data-add="'+wi+'"]'); said();
+  }
+  acBox.addEventListener("mousedown",function(e){var b=e.target.closest("[data-ac]"); if(!b) return; e.preventDefault(); S=prog(M.route.id); if(S) acPick(+b.dataset.ac)});
+  window.addEventListener("scroll",function(){ if(ac.el) acHide() },true);
+  document.addEventListener("focusout",function(e){var t=e.target;
+    if(t===ac.el) setTimeout(function(){ if(document.activeElement!==ac.el) acHide() },120);
+    if(t.classList&&t.classList.contains("wb-addin")) setTimeout(function(){ if(M.route.page!=="workouts"||ac.picking) return; S=prog(M.route.id); if(S&&t.isConnected&&document.activeElement!==t&&t.value.trim()&&flush()){re(); said()} },200);
+  });
+
+  /* ---------- keyboard ---------- */
+  document.addEventListener("keydown",function(e){
+    if(M.route.page!=="workouts") return;
+    var t=e.target; S=M.route.id?prog(M.route.id):null;
+    if(e.key==="Escape"){ if(M.panel) return; if(done){X.doneClose(); return} if(ac.list.length){acHide(); return} if(S&&S.open){X.rxDone(); return} if(S&&S.view==="week"&&S.fw>=0) X.collapseW(); return }
+    var ds=t.dataset||{}, isAdd=ds.add!=null||ds.addc!=null||ds.alt!=null, isName=t.classList&&t.classList.contains("wb-n");
+    if((isAdd||isName)&&ac.el===t&&ac.list.length){
+      if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault(); var n=ac.list.length; ac.hi=e.key==="ArrowDown"?(ac.hi+1)%n:(ac.hi<=0?n-1:ac.hi-1); acDraw(); return}
+      if((isAdd&&e.key==="Tab"&&!e.shiftKey)||(e.key==="Enter"&&ac.hi>=0)){e.preventDefault(); acPick(ac.hi<0?0:ac.hi); return}
+    }
+    if(e.key!=="Enter"||e.isComposing||e.keyCode===229) return;
+    if(t.id==="wbpq"){e.preventDefault(); var b=document.querySelector(".wb-sugg button:not([disabled])"); if(b) M.acts.wb(b.dataset.id); return}
+    if(t.tagName==="TR"&&t.dataset.act==="wb"){e.preventDefault(); M.acts.wb(t.dataset.id); return}
+    if(t.classList&&t.classList.contains("wb-cmp")){e.preventDefault(); M.acts.wb(t.dataset.id); return}
+    if(!S) return;
+    if(ds.add!=null&&t.value.trim()){e.preventDefault(); acHide(); var wi=+ds.add; W()[wi].items.push(parseLine(t.value)); t.value=""; S.dirty=true; re('[data-add="'+wi+'"]'); said(); return}
+    if(ds.addc!=null&&t.value.trim()){e.preventDefault(); acHide(); var a=ds.addc.split("|").map(Number); addChild(a[0],a[1],t.value.trim()); t.value=""; S.dirty=true; re('[data-addc="'+ds.addc+'"]'); said(); return}
+    if(ds.alt!=null&&t.value.trim()){e.preventDefault(); acHide(); addAlt(ds.alt,t.value.trim()); return}
+    if(isName||(t.classList&&(t.classList.contains("wb-wname")||t.classList.contains("wb-pname")||t.classList.contains("wb-gname")))){e.preventDefault(); t.blur()}
+  });
+
+  /* clicking empty space in the editor closes the open workout */
+  document.addEventListener("click",function(e){
+    if(M.route.page!=="workouts"||!M.route.id||M.panel||done) return;
+    var t=e.target; if(!t.isConnected||!t.closest(".wb-shell")) return;
+    if(t.closest('.wb-col:not(.wb-cmp),[data-act],input,select,textarea,button,summary,label,.wb-pop')) return;
+    S=prog(M.route.id); if(S&&S.view==="week"&&S.fw>=0){ if(flush()) said(); X.collapseW() }
+  });
 
   /* ---------- drag and drop ---------- */
-  var drag=null;
-  function clearOver(){Array.prototype.forEach.call(document.querySelectorAll(".wb-over"),function(n){n.classList.remove("wb-over")})}
-  function dropRef(t){ if(!drag||!t||!t.closest) return null; var k=drag.charAt(0), el;
-    if(k==="w"){el=t.closest(".wb-col"); return el&&el.dataset.drop&&el.dataset.drop!==drag?{el:el,ref:el.dataset.drop}:null}
-    el=t.closest("[data-drop]"); if(!el) return null; var ref=el.dataset.drop;
-    if(k==="g"&&ref.charAt(0)==="e"){var gg=el.closest(".wb-group"); if(gg){el=gg; ref=gg.dataset.drop}}
-    if(ref===drag||(k==="g"&&el.closest('[data-drop="'+drag+'"]'))) return null; return {el:el,ref:ref}}
-  function locate(w,u){var r=null; w.days.forEach(function(d,di){ if(d) d.items.forEach(function(it,i){ if(it.uid===u) r={list:d.items,i:i,e:it,di:di}; if(it.g) it.items.forEach(function(x,j){ if(x.uid===u) r={list:it.items,i:j,e:x,g:it,di:di}})})}); return r}
-  function doDrop(src,ref){grab(); flushPending();
-    var p=cur(), wi=st.week, w=p.weeks[wi], snap=JSON.stringify(w), rot=layout(p)==="rotation", k=src.charAt(0), sid=src.slice(2), tk=ref.charAt(0), tid=ref.slice(2), msg, o, a, b, tmp;
-    if(k==="w"){a=+sid; var nm=w.days[a].name; o=order(w);
-      if(tk==="r"){b=+tid; w.days[b]=w.days[a]; w.days[a]=null; w.rot=o.map(function(i){return i===a?b:i}); if(st.day===a) st.day=b; msg="Moved "+nm+" to "+DAYS[b]+"."}
-      else if(tk==="w"){b=+tid;
-        if(rot){o=o.filter(function(i){return i!==a}); o.splice(o.indexOf(b),0,a); w.rot=o; msg="Moved "+nm+" in the rotation."}
-        else {tmp=w.days[a]; w.days[a]=w.days[b]; w.days[b]=tmp; w.rot=o.map(function(i){return i===a?b:(i===b?a:i)}); if(st.day===a) st.day=b; else if(st.day===b) st.day=a; msg="Swapped "+DAYS[a]+" and "+DAYS[b]+"."}}
-      else if(tk==="n"){w.rot=o.filter(function(i){return i!==a}).concat([a]); msg="Moved "+nm+" to the end of the rotation."}
-      else return;
-    } else {
-      var f=locate(w,sid); if(!f) return; var item=f.e, fromG=f.g, list, idx, destG=null, ddi, t;
-      f.list.splice(f.i,1);
-      if(tk==="e"){t=locate(w,tid); if(!t){w=JSON.parse(snap); p.weeks[wi]=w; return M.render()} ddi=t.di; if(k==="g"&&t.g){list=w.days[t.di].items; idx=list.indexOf(t.g)} else {list=t.list; idx=t.i; destG=t.g||null}}
-      else if(tk==="g"){t=locate(w,tid); if(!t){w=JSON.parse(snap); p.weeks[wi]=w; return M.render()} ddi=t.di; if(k==="e"){list=t.e.items; idx=list.length; destG=t.e} else {list=t.list; idx=t.i}}
-      else if(tk==="w"){ddi=+tid; list=w.days[ddi].items; idx=list.length}
-      else {ddi=tk==="r"?+tid:freeDay(w); if(ddi<0){w=JSON.parse(snap); p.weeks[wi]=w; M.render(); return M.toast("A week holds up to 7 workouts.")} list=newDay(w,ddi).items; idx=0}
-      if(k==="e"){ if(fromG&&!destG){item.sets=fromG.rounds} else if(!fromG&&destG){item.sets=1}}
-      list.splice(idx,0,item);
-      if(fromG&&!fromG.items.length){var gl=locate(w,fromG.uid); if(gl) gl.list.splice(gl.i,1)}
-      var where=destG?(destG.name||destG.kind):w.days[ddi].name;
-      msg="Moved "+(item.g?(item.name||item.kind):item.name)+(destG&&destG!==fromG?" into "+where:(ddi!==f.di||fromG!==destG?" to "+where:""))+".";
-    }
-    M.render(); M.toast(msg,function(){p.weeks[wi]=JSON.parse(snap); if(st.day!=null&&!p.weeks[st.week].days[st.day]) st.day=null; st.edit=null; M.render()})}
-  document.addEventListener("dragstart",function(e){var g=e.target.closest&&e.target.closest(".wb-grip"); if(!g) return; drag=g.dataset.drag; e.dataTransfer.effectAllowed="move"; try{e.dataTransfer.setData("text/plain",drag)}catch(x){} var row=g.closest(".wb-ex,.wb-group,.wb-col"); if(row){ if(e.dataTransfer.setDragImage) e.dataTransfer.setDragImage(row,14,14); row.classList.add("wb-dragging")}});
-  document.addEventListener("dragend",function(){drag=null; clearOver(); Array.prototype.forEach.call(document.querySelectorAll(".wb-dragging"),function(n){n.classList.remove("wb-dragging")})});
-  document.addEventListener("dragover",function(e){ if(!drag) return; var d=dropRef(e.target); if(!d) return clearOver(); e.preventDefault(); e.dataTransfer.dropEffect="move"; if(!d.el.classList.contains("wb-over")){clearOver(); d.el.classList.add("wb-over")}});
-  document.addEventListener("drop",function(e){ if(!drag) return; var d=dropRef(e.target); if(!d) return; e.preventDefault(); var s=drag; drag=null; clearOver(); doDrop(s,d.ref)});
+  function doDrop(tgt){
+    var d=drag; drag=null; if(!d||!S) return; var ws=W(), p3=tgt.split("|"), tk=p3[0], a=p3[1], b=p3[2];
+    if(d.kind==="w"){var w=ws[d.wi];
+      if(tk==="day"){ if(a===""||S.layout!=="days") return; act(function(){W()[d.wi].day=+a; resort(W())},w.name+" moved to "+DAYS[+a]+".") }
+      else {var twi=+a; if(twi===d.wi) return; act(function(){var x=W(), o=x[twi], me=x[d.wi];
+        if(S.layout==="rotation"){x.splice(d.wi,1); x.splice(twi,0,me); x.forEach(function(y,i){y.day=SPREAD[x.length][i]})} else {var t2=o.day; o.day=me.day; me.day=t2; resort(x)}},"Workouts moved.")}
+      return}
+    var p=d.path;
+    if(p.length===2&&(tk==="item"||tk==="grp")&&+a===p[0]&&+b===p[1]) return;
+    if(tk==="day"&&ws.length>=7) return;
+    act(function(){
+      var x=W(), tgtW=tk==="day"?null:x[+a], tgtItem=(tk==="item"||tk==="grp")?tgtW.items[+b]:null, it;
+      if(p.length===3){var g=x[p[0]].items[p[1]]; it=g.c.splice(p[2],1)[0]; it.sets=it.per?it.per.length:g.rounds} else it=x[p[0]].items.splice(p[1],1)[0];
+      if(tk==="day"){x.push({name:"Workout "+letter(x.length),day:a===""?freeDay(x):+a,items:[it]}); x.sort(byDay)}
+      else if(tk==="grp"&&it.t==="ex"){it.sel=false; tgtItem.c.push(it)}
+      else if(tgtItem) tgtW.items.splice(tgtW.items.indexOf(tgtItem),0,it);
+      else tgtW.items.push(it);
+    },"Moved.");
+  }
+  function clearOver(){document.querySelectorAll(".wb-shell .over,.wb-shell .dragging").forEach(function(x){x.classList.remove("over","dragging")})}
+  document.addEventListener("dragstart",function(e){var h=e.target.closest&&e.target.closest(".wb-shell [data-drag]"); if(!h) return; S=prog(M.route.id); var p=h.dataset.drag.split("|");
+    drag=p[0]==="w"?{kind:"w",wi:+p[1]}:{kind:"i",path:p.map(Number)};
+    var box=h.closest(drag.kind==="w"?".wb-col":(p.length===2&&h.parentElement.classList.contains("wb-ghead")?".wb-grp":".wb-ex"));
+    try{e.dataTransfer.setData("text/plain","move"); e.dataTransfer.effectAllowed="move"; if(box) e.dataTransfer.setDragImage(box,12,12)}catch(_){}
+    if(box) setTimeout(function(){box.classList.add("dragging")},0)});
+  function dropTarget(e){var t=e.target.closest&&e.target.closest(".wb-shell [data-drop]"); if(t&&drag.kind==="w") t=t.closest(".wb-col,.wb-rest")||t; return t}
+  document.addEventListener("dragover",function(e){ if(!drag) return; var t=dropTarget(e); if(!t) return; e.preventDefault(); if(!t.classList.contains("over")){clearOver(); t.classList.add("over")} });
+  document.addEventListener("drop",function(e){ if(!drag) return; var t=dropTarget(e); if(!t) return; e.preventDefault(); clearOver(); doDrop(t.dataset.drop) });
+  document.addEventListener("dragend",function(){drag=null; clearOver()});
+
+  /* ---------- the page ---------- */
+  M.pages.workouts={
+    title:"Workout Builder",
+    tabs:function(r){ if(r.id) return null; return [["live","Live",cnt("live")],["draft","Drafts",cnt("draft")],["archived","Archived",cnt("archived")],["tpl","Templates",cnt("tpl")]] },
+    top:function(r){return r.id?null:["wbnew","New program",""]},
+    render:function(r){ syncAll(); S=r.id?prog(r.id):null; acHide(); if(S) return editHTML(); return listHTML(r.tab||"live") },
+    brief:function(r){
+      var p=r.id&&prog(r.id);
+      if(p){var ws=p.weeks[p.cur]||p.weeks[0], t=ws.reduce(function(s,w){var x=tally(w); return s+x.sets},0);
+        return {hd:esc(p.name)+" is "+pl(p.weeks.length,"week")+" long, "+pl(ws.length,"workout")+" a week.",items:[p.archived?"It is archived.":(p.status==="draft"?"It is a draft. Nobody sees it until you assign it.":"It is live for "+esc(roster(p).map(pname).slice(0,3).join(", ")||"nobody yet")+"."),"Week "+(p.cur+1)+" has "+t+" sets in total."],hint:"Ask Milton about this program",sugg:[]}}
+      return {hd:pl(cnt("live"),"live program")+", "+pl(cnt("draft"),"draft")+".",items:["Start a program with New program, or open one to edit it."],hint:"Ask Milton about your programs",sugg:[]};
+    },
+    ask:function(){return false}
+  };
+  syncAll();
 })();
