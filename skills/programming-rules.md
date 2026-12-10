@@ -171,6 +171,7 @@ Use these when the gym has no approved template and the coach has not named a sp
 - No tested or recent max for a lift: prescribe by RPE, not pounds. Use the RPE column of the week table for the block's phase. Never go above 9.5. Save the RPE for each week on each exercise.
 - No days per week: use 3.
 - No session length: use 60 minutes.
+- No client: prescribe every lift by RPE and use the training level the coach gave. If the coach gave no level, treat the program as not advanced.
 - Say which defaults you used.
 
 ## Class programs
