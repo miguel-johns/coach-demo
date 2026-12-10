@@ -136,6 +136,10 @@ export const COACHING_TOOLS = [
       client_id: clientId.optional(),
       class_id: z.string().optional().describe('A class_id from programs.list_templates or the class list'),
       weeks: z.number().int().min(1).max(12),
+      layout: z
+        .enum(['rotation', 'days'])
+        .optional()
+        .describe('rotation (Rotation A·B·C, the default) or days (Set days). Use days only when the coach names training days.'),
       goal: z.string().max(200).optional(),
       template_id: z.string().optional(),
       workouts: z.array(workout).max(7).optional(),

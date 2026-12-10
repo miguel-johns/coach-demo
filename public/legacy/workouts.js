@@ -749,7 +749,7 @@
       var n=Math.max(1,Math.min(12,+o.weeks||4)), ws;
       if(o.template_id){var t=WB.templates[tplIdx(o.template_id)]; if(t.status==="needs_approval") throw new Error("That template still needs the owner's approval."); ws=clone(t.workouts)}
       else ws=apiWeek(o.workouts||[]);
-      var p=blankProg({name:String(o.name||"Untitled program").trim(),type:o.class_id?"class":"person",origin:"milton",layout:"days",goal:o.goal||"",coach:o.coach||M.you().name,
+      var p=blankProg({name:String(o.name||"Untitled program").trim(),type:o.class_id?"class":"person",origin:"milton",layout:o.layout==="days"?"days":"rotation",goal:o.goal||"",coach:o.coach||M.you().name,
         forPid:o.client_id||null,forClass:o.class_id||null,fromTpl:o.template_id||null,weeks:Array.from({length:n},function(){return clone(ws)})});
       p.fw=-1; WB.programs.unshift(p); syncAll(); return p},
     saveWorkout:function(o){var p=mustProg(o.program_id), wk=(+o.week||1)-1; if(!p.weeks[wk]) throw new Error("Week "+(wk+1)+" is not in this program. It has "+p.weeks.length+".");
