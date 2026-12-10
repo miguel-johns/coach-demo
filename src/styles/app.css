@@ -1394,6 +1394,7 @@ table.wb-pt{width:100%;border-collapse:collapse;min-width:860px}
 .wb-tfill{background:var(--ocean);color:#fff}
 .wb-draft{background:var(--warn-soft);color:var(--warn)}
 .wb-live{background:var(--ok-soft);color:var(--ok);border:1px solid var(--ok-line)}
+.wb-inc{background:var(--warn-soft);color:var(--warn);border:1px dashed var(--warn)}
 .wb-arch{background:var(--sunken);color:var(--ink2)}
 .wb-lk{color:var(--ocean);font-weight:600}
 .wb-mt{margin-top:8px}

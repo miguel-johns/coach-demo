@@ -7,7 +7,7 @@ import { currentContext } from '../milton/store.js'
 import { applyPending, runTool } from '../milton/tools.js'
 import { getPending, resolvePending, waitingPending } from '../milton/activity.js'
 import { createVoice, voiceSupported } from '../milton/voice.js'
-import { ActivityList, ConfirmCard, ViewLink, useActivityCount } from '../milton/AgentCards.jsx'
+import { ActivityList, ConfirmCard, useActivityCount } from '../milton/AgentCards.jsx'
 import { chatCoversScreen, reveal } from '../milton/reveal.js'
 
 const transport = new DefaultChatTransport({
@@ -74,7 +74,6 @@ function Message({ message, asked }) {
   if (message.role === 'user') return <div className="ubub">{textOf(message)}</div>
   const steps = message.parts.filter((p) => p.type.startsWith('tool-'))
   const confirms = steps.filter((p) => p.state === 'output-available' && p.output?.confirmation_id)
-  const changes = steps.filter((p) => p.state === 'output-available' && p.output?.show && p.output?.done)
   const text = message.parts.filter((p) => p.type === 'text').map((p) => p.text).join('\n\n')
   return (
     <div className="mcard plain mreply">
@@ -83,15 +82,6 @@ function Message({ message, asked }) {
         <ConfirmCard key={p.toolCallId} id={p.output.confirmation_id} asked={asked} />
       ))}
       {text && <Markdown text={text} />}
-      {changes.length > 0 && (
-        <ul className="mviews">
-          {changes.map((p) => (
-            <li key={p.toolCallId}>
-              <ViewLink show={p.output.show}>{`View: ${p.output.done}`}</ViewLink>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   )
 }

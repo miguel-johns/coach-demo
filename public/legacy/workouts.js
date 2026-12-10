@@ -269,13 +269,25 @@
       +'<button class="wb-sumb'+(e.target===""&&!e.per?" need":"")+(open?" on":"")+'" '+at("rxOpen",path)+' data-sum="'+path+'" aria-expanded="'+open+'">'+esc(sum(e,inG))+'</button>'
       +'<button class="wb-x" '+at(inG?"delChild":"delItem",path)+' aria-label="Remove '+esc(e.n)+'">&times;</button></div>'+(open?rxHTML(e,path,inG):"");
   }
-  function tally(w){var n=0,sets=0; w.items.forEach(function(it){ if(it.t==="ex"){n++; sets+=it.per?it.per.length:it.sets} else {n+=it.c.length; sets+=it.rounds*it.c.length} }); return {n:n,sets:sets}}
+  function tally(w){var n=0,sets=0,warm=0; w.items.forEach(function(it){ if(it.t==="ex"){n++; sets+=it.per?it.per.length:it.sets} else if(it.k==="warmup"){warm+=it.rounds} else if(it.k!=="cooldown"){n+=it.c.length; sets+=it.rounds*it.c.length} }); return {n:n,sets:sets,warm:warm}}
+  function weekSets(ws){return (ws||[]).reduce(function(s,w){return s+tally(w).sets},0)}
+  function emptyWeeks(p){return p.weeks.map(function(ws,i){return ws.length?0:i+1}).filter(Boolean)}
+  function weekList(a){return a.length===1?"Week "+a[0]:"Weeks "+a.slice(0,-1).join(", ")+" and "+a[a.length-1]}
+  function statLine(t){return pl(t.n,"exercise")+' · '+pl(t.sets,"working set")+(t.warm?' · warm-up '+pl(t.warm,"round"):"")}
+  function exSig(e){return [e.n,e.per?e.per.map(function(x){return [x.t,x.l==null?null:x.l]}):[e.sets,e.target],e.unit,e.side||false,e.load||null,e.lv==null?null:e.lv]}
+  function weekSig(ws){return JSON.stringify(ws.map(function(w){return w.items.map(function(it){return it.t==="ex"?exSig(it):[it.k,it.rounds,it.c.map(exSig)]})}))}
+  function identicalWeeks(p){var by={},order=[]; p.weeks.forEach(function(ws,i){ if(!ws.length) return; var s=weekSig(ws); if(!by[s]){by[s]=[];order.push(s)} by[s].push(i+1)});
+    return order.map(function(s){return by[s]}).filter(function(g){return g.length>1})}
+  function counts(p){return {weeks:p.weeks.length,workouts_per_week:p.weeks.map(function(ws){return ws.length}),working_sets_per_week:p.weeks.map(weekSets),weeks_without_workouts:emptyWeeks(p),identical_weeks:identicalWeeks(p)}}
+  function slotIdx(s){ if(typeof s==="number"||/^\d+$/.test(String(s).trim())) return +s-1;
+    var c=String(s||"").trim().toUpperCase(); if(/^[A-G]$/.test(c)) return c.charCodeAt(0)-65;
+    throw new Error('Slot "'+s+'" is not valid. Use a letter A to G or a number 1 to 7.')}
   function compactHTML(w,wi,dayLabel){
     var t=tally(w), rows=w.items.map(function(it){
       if(it.t==="ex") return '<div class="wb-cr"><span>'+esc(it.n)+'</span><i>'+esc(sum(it,false))+'</i></div>';
       return '<div class="wb-cg"><b>'+esc(it.title||KIND[it.k])+' · '+pl(it.rounds,"round")+'</b>'+it.c.map(function(c){return '<div class="wb-cr"><span>'+esc(c.n)+'</span><i>'+esc(sum(c,true))+'</i></div>'}).join("")+'</div>'}).join("");
     return '<div class="wb-col wb-cmp" data-drop="end|'+wi+'" '+at("focusW",wi)+' data-wi="'+wi+'" role="button" tabindex="0" aria-label="Edit '+esc(w.name)+'"><div class="wb-colhead"><span class="wb-h" draggable="true" data-drag="w|'+wi+'" title="Drag to move this workout" aria-hidden="true">&#8942;&#8942;</span><span class="wb-letter">'+letter(wi)+'</span><b class="wb-cn">'+esc(w.name)+'</b>'+(dayLabel?'<span class="wb-daytag">'+dayLabel+'</span>':"")+'</div>'
-      +'<div class="wb-items">'+(rows||'<div class="wb-cr"><i>No exercises yet</i></div>')+'</div><div class="wb-stats">'+pl(t.n,"exercise")+' · '+t.sets+' sets · <span class="wb-lk">Click to edit</span></div></div>';
+      +'<div class="wb-items">'+(rows||'<div class="wb-cr"><i>No exercises yet</i></div>')+'</div><div class="wb-stats">'+statLine(t)+' · <span class="wb-lk">Click to edit</span></div></div>';
   }
   function workoutHTML(w,wi,dayLabel){
     var gi=0, t=tally(w);
@@ -295,13 +307,13 @@
       +(nsel?'<div class="wb-selbar">'+(nsel>1?'<b>'+nsel+' selected.</b> Group as '+["superset","circuit","group"].map(function(k){return '<button class="btn sm" '+at("groupSel",wi+"|"+k)+'>'+KIND[k]+'</button>'}).join(""):"Select 2 or more exercises to group them.")+'</div>':"")
       +'<div class="wb-addrow"><input class="wb-addin" placeholder="'+(w.items.length?"Add exercise":"Add the first exercise, like Bench press 3x10")+'" data-add="'+wi+'" autocomplete="off" aria-label="Add exercise"></div>'
       +'<div class="wb-quick">'+["warmup","superset","circuit","emom"].map(function(k){return '<button '+at("addG",wi+"|"+k)+'>+ '+KIND[k]+'</button>'}).join("")+'<button class="plain" '+at("pasteOpen",wi)+'>Paste workout</button></div>'
-      +'<div class="wb-stats">'+pl(t.n,"exercise")+' · '+t.sets+' total sets · about '+Math.max(5,Math.round(t.sets*1.5/5)*5)+' min</div></div>';
+      +'<div class="wb-stats">'+statLine(t)+' · about '+Math.max(5,Math.round(t.sets*1.5/5)*5)+' min</div></div>';
   }
 
   /* ---------- programs list ---------- */
   function cnt(t){return t==="tpl"?WB.templates.length:WB.programs.filter(function(p){return t==="archived"?p.archived:!p.archived&&p.status===t}).length}
   function tchip(t){return '<span class="wb-chip '+(t==="class"?"wb-tchip":"wb-tfill")+'">'+TYPE[t]+'</span>'}
-  function stchip(p){return p.archived?'<span class="wb-chip wb-arch">Archived</span>':'<span class="wb-chip wb-'+p.status+'">'+(p.status==="live"?"Live":"Draft")+'</span>'}
+  function stchip(p){if(p.archived) return '<span class="wb-chip wb-arch">Archived</span>'; if(p.status!=="live"&&emptyWeeks(p).length) return '<span class="wb-chip wb-inc">Incomplete</span>'; return '<span class="wb-chip wb-'+p.status+'">'+(p.status==="live"?"Live":"Draft")+'</span>'}
   function th(c){return '<thead><tr>'+c.map(function(x){return '<th scope="col">'+x+'</th>'}).join("")+'</tr></thead>'}
   function listHTML(tab){
     if(tab==="tpl") return '<div class="wb-list"><div class="wb-twrap">'+(WB.templates.length?'<table class="wb-pt">'+th(["Template","Type","Workouts","Length","Layout",'<span class="sr-only">Actions</span>'])+'<tbody>'+WB.templates.map(function(t,i){
@@ -320,17 +332,18 @@
 
   /* ---------- the editor ---------- */
   function editHTML(){
-    var ppl=roster(S), has=hasA(S), mo=monday(), m=S.typeMsg, ws=W();
+    var ppl=roster(S), has=hasA(S), mo=monday(), m=S.typeMsg, ws=W(), gap=S.status!=="live"?emptyWeeks(S):[];
     var h='<div class="wb-shell"><div class="wb-ehead"><button class="link wb-back" '+at("back","")+'>&#8249; Programs</button><input class="wb-pname" value="'+esc(S.name)+'" data-wf="p:name" aria-label="Program name">'+stchip(S)+'<span class="wb-sp"></span>'
       +'<button class="btn" '+at("template","")+'>Save as template</button>'+(S.archived?'<button class="btn" '+at("restore","")+'>Restore</button>':'<button class="link" '+at("archive","")+'>Archive</button>')
-      +(has?'<button class="btn" '+at("assignOpen","")+'>'+(S.type==="person"?"Assigned to "+esc(pname(S.assigned[0])):esc(S.classes.length===1&&!S.extra.length?cl(S.classes[0]).name:"Assigned")+" · "+pl(ppl.length,"person","people"))+'</button>':'<button class="btn pri" '+at("assignOpen","")+'>Assign</button>')+'</div>';
+      +(has?'<button class="btn" '+at("assignOpen","")+'>'+(S.type==="person"?"Assigned to "+esc(pname(S.assigned[0])):esc(S.classes.length===1&&!S.extra.length?cl(S.classes[0]).name:"Assigned")+" · "+pl(ppl.length,"person","people"))+'</button>':(gap.length?'<button class="btn pri" disabled title="Write every week before you assign this program.">Assign</button>':'<button class="btn pri" '+at("assignOpen","")+'>Assign</button>'))+'</div>';
     h+='<div class="wb-meta"><div class="wb-field"><span class="wb-lbl">For</span><div class="wb-seg" role="group" aria-label="Program for">'+Object.keys(TYPE).map(function(t){return '<button class="'+(S.type===t?"on":"")+'" '+at("type",t)+' aria-pressed="'+(S.type===t)+'">'+TYPE[t]+'</button>'}).join("")+'</div></div>'
       +'<div class="wb-field"><span class="wb-lbl">Layout</span><div class="wb-seg" role="group" aria-label="Layout"><button class="'+(S.layout==="rotation"?"on":"")+'" '+at("layout","rotation")+' aria-pressed="'+(S.layout==="rotation")+'">Rotation A·B·C</button><button class="'+(S.layout==="days"?"on":"")+'" '+at("layout","days")+' aria-pressed="'+(S.layout==="days")+'">Set days</button></div></div>'
       +(m?'<div class="wb-warn" role="alert"><span>'+esc(m)+'</span><button class="btn sm" '+at("assignOpen","")+'>Open Assign</button></div>':"")
-      +(S.origin==="milton"&&S.status==="draft"?'<div class="wb-milton"><b>Milton built this from your prompt.</b> Review it, edit anything by hand, then assign it. It goes live when you assign.</div>':"")
+      +(gap.length?'<div class="wb-milton"><b>Incomplete.</b> '+weekList(gap)+(gap.length===1?" has":" have")+' no workouts yet. Write '+(gap.length===1?"it":"them")+' before you assign this program.</div>'
+       :S.origin==="milton"&&S.status==="draft"?'<div class="wb-milton"><b>Milton built this from your prompt.</b> Review it, edit anything by hand, then assign it. It goes live when you assign.</div>':"")
       +(S.status==="live"&&!S.archived?'<div class="wb-help wb-full">This program is live. Edits save as you make them and show up for everyone assigned.</div>':"")+'</div>';
     h+='<div class="wb-bar"><span class="wb-lbl">Week</span>'+S.weeks.map(function(_,i){return '<button class="wb-wk'+(i===S.cur?" on":"")+'" '+at("week",i)+' aria-pressed="'+(i===S.cur)+'" aria-label="Week '+(i+1)+'">'+(i+1)+'</button>'}).join("")+'<button class="btn sm" '+at("addWeek","")+'>+ Week</button>'
-      +'<span class="wb-info">Week '+(S.cur+1)+' of '+S.weeks.length+(mo?" · "+dstr(mo)+" to "+dstr(plus(mo,6)):" · dates appear once assigned")+'</span>'
+      +'<span class="wb-info">Week '+(S.cur+1)+' of '+S.weeks.length+' · '+pl(weekSets(ws),"working set")+(mo?" · "+dstr(mo)+" to "+dstr(plus(mo,6)):" · dates appear once assigned")+'</span>'
       +'<div class="wb-seg" role="group" aria-label="View"><button class="'+(S.view==="week"?"on":"")+'" '+at("view","week")+'>Week</button><button class="'+(S.view==="day"?"on":"")+'" '+at("view","day")+'>Day</button></div>'
       +'<details class="wb-menu"><summary class="btn sm">Copy week</summary><div class="wb-pop"><button '+at("copyNext","")+'>Copy to next week</button><button '+at("copyAll","")+'>Copy to all weeks</button></div></details></div>';
     var dl=function(w){return S.layout==="days"?(mo?DAYS[w.day]+" "+plus(mo,w.day).getDate():DAYS[w.day]):""};
@@ -447,7 +460,7 @@
     view:function(v){S.open=null; S.view=v; re()},
     dayStep:function(d){S.open=null; S.dayIdx+=+d; re()},
     dayPick:function(i){S.open=null; S.dayIdx=+i; re()},
-    addWeek:function(){var n=S.weeks.length+1; act(function(){S.weeks.push(clone(S.weeks[0])); S.cur=S.weeks.length-1},"Week "+n+" added as a copy of Week 1.")},
+    addWeek:function(){var n=S.weeks.length+1; act(function(){S.weeks.push([]); S.cur=S.weeks.length-1},"Week "+n+" added. Add its workouts, or use Copy week.")},
     copyNext:function(){var c=S.cur; act(function(){ if(c===S.weeks.length-1) S.weeks.push(clone(W())); else S.weeks[c+1]=clone(W()) },"Week "+(c+1)+" copied to Week "+(c+2)+".")},
     copyAll:function(){var c=S.cur; act(function(){var w=W(); S.weeks=S.weeks.map(function(){return clone(w)})},"Week "+(c+1)+" copied to all weeks.")},
     addW:function(d){var ws=W(); if(ws.length>=7) return; var w={name:"",day:0,items:[]};
@@ -677,7 +690,11 @@
     var u=UNITS.indexOf(s.unit)>=0?s.unit:d.unit, load=LOADS.indexOf(s.load)>=0?s.load:"none";
     var e={t:"ex",n:d.name,xid:d.xid||null,sets:Math.max(1,Math.min(12,+s.sets||d.sets||3)),measure:measureOf(u),target:s.target==null?String(d.target):String(s.target),unit:u,side:!!s.each_side,
       load:load,lv:s.load_value==null?"":String(s.load_value),tempo:s.tempo||"",rest:s.rest_sec==null?"":String(s.rest_sec),per:null,alts:[],pick:false,note:s.note||""};
-    if(Array.isArray(s.options)&&s.options.length) e.alts=s.options.map(function(o){var y=xFind(o.exercise_id||o.exercise), dd=y&&exDef(y.name); return dd?{n:dd.name,d:o.kind==="harder"?"harder":"easier"}:null}).filter(Boolean);
+    if(Array.isArray(s.options)&&s.options.length){ e.alts=[];
+      s.options.forEach(function(o){var q2=o.exercise_id||o.exercise, y=xFind(q2), dd=y&&exDef(y.name);
+        if(!dd) throw new Error('Option "'+(q2||"")+'" for '+d.name+' is not in the exercise library. Use exercises.search for an Exercise ID. Nothing was saved.');
+        if(dd.name===d.name) throw new Error('An option for '+d.name+' cannot be '+d.name+' itself. Nothing was saved.');
+        if(!e.alts.some(function(a){return a.n===dd.name})) e.alts.push({n:dd.name,d:o.kind==="harder"?"harder":"easier"})})}
     else applyAlts(e);
     return e;
   }
@@ -739,13 +756,27 @@
       if(o.template_id){var t=WB.templates[tplIdx(o.template_id)]; if(t.status==="needs_approval") throw new Error("That template still needs the owner's approval."); ws=clone(t.workouts)}
       else ws=apiWeek(o.workouts||[]);
       var p=blankProg({name:String(o.name||"Untitled program").trim(),type:o.class_id?"class":"person",origin:"milton",layout:o.layout==="days"?"days":"rotation",goal:o.goal||"",coach:o.coach||M.you().name,
-        forPid:o.client_id||null,forClass:o.class_id||null,fromTpl:o.template_id||null,weeks:Array.from({length:n},function(){return clone(ws)})});
+        forPid:o.client_id||null,forClass:o.class_id||null,fromTpl:o.template_id||null,weeks:Array.from({length:n},function(_,i){return i===0?ws:[]})});
       p.fw=-1; WB.programs.unshift(p); syncAll(); return p},
-    saveWorkout:function(o){var p=mustProg(o.program_id), wk=(+o.week||1)-1; if(!p.weeks[wk]) throw new Error("Week "+(wk+1)+" is not in this program. It has "+p.weeks.length+".");
-      var w=apiW(o.workout,0), ws=p.weeks[wk]; if(w.day==null) w.day=freeDay(ws);
-      var j=o.replace_name!=null?ws.map(function(x){return x.name}).indexOf(o.replace_name):-1; if(j<0) j=ws.map(function(x){return x.day}).indexOf(w.day);
-      if(j>=0) ws[j]=w; else { if(ws.length>=7) throw new Error("Week "+(wk+1)+" already has 7 workouts."); ws.push(w) }
-      ws.sort(byDay); p.dirty=true; syncAll(); return {program:p,week:wk+1,workout:w}},
+    counts:function(id){return counts(mustProg(id))},
+    saveProgram:function(o){var p=mustProg(o.program_id), want=+o.sessions_per_week, list=o.weeks||[];
+      if(!list.length) throw new Error("Pass every week of the program.");
+      if(list.length>12) throw new Error("A program runs at most 12 weeks.");
+      var bad=list.map(function(w,i){var n=(w.workouts||[]).length; return n===want?null:"week "+(i+1)+" has "+n}).filter(Boolean);
+      if(bad.length) throw new Error("Each week needs "+want+" workouts, one per session. "+bad.join(", ")+". Nothing was saved.");
+      var weeks=list.map(function(w){return apiWeek(w.workouts)});
+      p.weeks=weeks; p.cur=Math.min(p.cur||0,weeks.length-1); p.dirty=true; syncAll(); return p},
+    saveWorkout:function(o){var p=mustProg(o.program_id), wk=+o.week-1, slot=slotIdx(o.slot);
+      if(!p.weeks[wk]) throw new Error("Week "+o.week+" is not in this program. It has "+p.weeks.length+".");
+      var ws=p.weeks[wk]; if(!(slot>=0&&slot<ws.length)) throw new Error("Week "+(wk+1)+" has "+pl(ws.length,"workout")+(ws.length?" (A to "+letter(ws.length-1)+")":"")+", so slot "+o.slot+" does not exist. Use programs.add_workout to add a workout.");
+      var w=apiW(o.workout,slot); if(w.day==null) w.day=ws[slot].day;
+      ws[slot]=w; ws.sort(byDay); p.dirty=true; syncAll(); return {program:p,week:wk+1,slot:letter(ws.indexOf(w)),workout:w}},
+    addWorkout:function(o){var p=mustProg(o.program_id), wk=+o.week-1;
+      if(!p.weeks[wk]) throw new Error("Week "+o.week+" is not in this program. It has "+p.weeks.length+".");
+      var ws=p.weeks[wk]; if(ws.length>=7) throw new Error("Week "+(wk+1)+" already has 7 workouts.");
+      if(o.slot!=null&&o.slot!==""&&slotIdx(o.slot)!==ws.length) throw new Error("Week "+(wk+1)+" has "+pl(ws.length,"workout")+", so the new workout is slot "+letter(ws.length)+". To change slot "+o.slot+", use programs.save_workout.");
+      var w=apiW(o.workout,ws.length); if(w.day==null) w.day=freeDay(ws);
+      ws.push(w); ws.sort(byDay); p.dirty=true; syncAll(); return {program:p,week:wk+1,slot:letter(ws.indexOf(w)),workout:w}},
     copyWeek:function(o){var p=mustProg(o.program_id), f=(+o.from_week||1)-1; if(!p.weeks[f]) throw new Error("No week "+(f+1)+".");
       (o.to_weeks||[]).forEach(function(t){t=+t-1; if(t<0||t>11) throw new Error("Weeks run 1 to 12."); while(p.weeks.length<=t) p.weeks.push([]); p.weeks[t]=clone(p.weeks[f])});
       p.dirty=true; syncAll(); return p},
@@ -758,6 +789,8 @@
       var i=WB.templates.map(function(x){return x.name}).indexOf(name); if(i>=0){t.id=WB.templates[i].id||t.id; WB.templates[i]=t} else WB.templates.push(t); syncAll(); return t},
     assign:function(o){var p=mustProg(o.program_id); if(p.archived) throw new Error("This program is archived. Restore it first.");
       if(!p.weeks[0]||!p.weeks[0].length) throw new Error("This program has no workouts yet.");
+      var gap=emptyWeeks(p); if(gap.length) throw new Error(weekList(gap)+(gap.length===1?" has":" have")+" no workouts yet. Write every week before assigning.");
+      if(o.start&&o.start<TODAY) throw new Error("The start date "+o.start+" is in the past. Pick today ("+TODAY+") or later.");
       if(p.type==="person"){ if(!o.client_id) throw new Error("An individual program needs a client_id."); if(!M.person(o.client_id)) throw new Error('No contact with id "'+o.client_id+'".'); p.assigned=[o.client_id]}
       else { if(!o.class_id) throw new Error("A class program needs a class_id."); mustClass(o.class_id); if(p.classes.indexOf(o.class_id)<0) p.classes.push(o.class_id)}
       p.start=o.start||p.start||nextMonday(); p.status="live"; p.typeMsg=null; p.dirty=true; syncAll(); return p},
