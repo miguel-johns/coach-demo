@@ -683,7 +683,11 @@
     var u=UNITS.indexOf(s.unit)>=0?s.unit:d.unit, load=LOADS.indexOf(s.load)>=0?s.load:"none";
     var e={t:"ex",n:d.name,xid:d.xid||null,sets:Math.max(1,Math.min(12,+s.sets||d.sets||3)),measure:measureOf(u),target:s.target==null?String(d.target):String(s.target),unit:u,side:!!s.each_side,
       load:load,lv:s.load_value==null?"":String(s.load_value),tempo:s.tempo||"",rest:s.rest_sec==null?"":String(s.rest_sec),per:null,alts:[],pick:false,note:s.note||""};
-    if(Array.isArray(s.options)&&s.options.length) e.alts=s.options.map(function(o){var y=xFind(o.exercise_id||o.exercise), dd=y&&exDef(y.name); return dd?{n:dd.name,d:o.kind==="harder"?"harder":"easier"}:null}).filter(Boolean);
+    if(Array.isArray(s.options)&&s.options.length){ e.alts=[];
+      s.options.forEach(function(o){var q2=o.exercise_id||o.exercise, y=xFind(q2), dd=y&&exDef(y.name);
+        if(!dd) throw new Error('Option "'+(q2||"")+'" for '+d.name+' is not in the exercise library. Use exercises.search for an Exercise ID. Nothing was saved.');
+        if(dd.name===d.name) throw new Error('An option for '+d.name+' cannot be '+d.name+' itself. Nothing was saved.');
+        if(!e.alts.some(function(a){return a.n===dd.name})) e.alts.push({n:dd.name,d:o.kind==="harder"?"harder":"easier"})})}
     else applyAlts(e);
     return e;
   }

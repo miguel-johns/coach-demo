@@ -30,7 +30,7 @@ const exercise = z.object({
     .array(z.object({ exercise_id: exerciseRef, kind: z.enum(['easier', 'harder']) }))
     .max(4)
     .optional()
-    .describe('Easier and harder options. Leave out to use the library ladder.'),
+    .describe('Easier and harder options for this exercise, saved with it. Each keeps the same sets and reps. An unknown Exercise ID stops the whole save. Leave out to use the library ladder.'),
 })
 
 const item = z.union([
@@ -155,7 +155,7 @@ export const COACHING_TOOLS = [
     tier: 'write',
     label: 'Saved a program',
     description:
-      'Save every week and every workout of a program in one call, replacing what is there. Every week must have exactly sessions_per_week workouts or nothing is saved. Returns the saved workout and working-set counts per week.',
+      'Save every week and every workout of a program in one call, replacing what is there, including each exercise\'s easier and harder options. Every week must have exactly sessions_per_week workouts or nothing is saved. Returns the saved workout and working-set counts per week. To change options on an existing draft, use programs.set_options.',
     input: z.object({
       program_id: programId,
       sessions_per_week: z.number().int().min(1).max(7).describe('The number of workouts a week the coach asked for'),
