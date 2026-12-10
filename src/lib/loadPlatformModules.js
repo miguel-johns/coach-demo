@@ -3,7 +3,7 @@
  * in this exact order, after the React shell has mounted its containers.
  */
 const MODULES = [
-  'data', 'catalog', 'core', 'home', 'crm', 'record', 'sched', 'pos', 'inbox',
+  'data', 'catalog', 'core', 'home', 'crm', 'record', 'household', 'sched', 'pos', 'inbox',
   'payments', 'services', 'settings', 'docs', 'team', 'clientdata', 'clients',
   'workouts', 'library', 'customize', 'live', 'builders', 'studio_kit', 'studio',
   'rules', 'plan', 'homecfg', 'app',

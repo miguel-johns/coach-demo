@@ -181,6 +181,53 @@ export const write = {
     }
   },
 
+  /* Same functions the Household card, household page and its panels call (public/legacy/household.js). */
+  'households.save'({ contact_id, name, members, account_holder_id, payer_id }) {
+    const p = person(contact_id)
+    const hh = shell().household(p)
+    const list = members
+      ? members.map((m, i) => (m.contact_id
+        ? { id: m.contact_id, n: person(m.contact_id).name, kind: m.age_group === 'Child' ? 'Minor' : 'Adult', guardian: m.guardian_id || '' }
+        : { id: `new${i}`, isNew: true, n: m.name || '', kind: m.age_group === 'Child' ? 'Minor' : 'Adult', guardian: m.guardian_id || '', phone: m.phone, email: m.email }))
+      : hh ? hh.members.map((m) => ({ id: m.id, n: m.n, kind: m.kind, guardian: m.guardian || '' }))
+        : [{ id: p.id, n: p.name, kind: 'Adult', guardian: '' }]
+    const current = (key) => (hh ? (hh.members.find((m) => m[key]) || {}).id || '' : '')
+    const r = shell().hhOps.save(contact_id, {
+      name: name ?? (hh ? hh.name : `${p.name.split(' ').slice(-1)[0]} household`),
+      members: list,
+      primary: account_holder_id ?? current('primary') ?? '',
+      payer: payer_id ?? current('pays'),
+    })
+    return {
+      result: { contact_id, household: r.hh.name, members: r.hh.members.map((m) => ({ contact_id: m.id, name: m.n, age_group: m.kind === 'Adult' ? 'Adult' : 'Child', account_holder: !!m.primary, pays: !!m.pays })) },
+      summary: r.created ? `Created ${r.hh.name}` : `Updated ${r.hh.name}`,
+      show: contactShow(contact_id),
+      undo: r.undo,
+    }
+  },
+
+  'households.add_member'({ contact_id, household_contact_id, age_group }) {
+    const p = person(contact_id)
+    const owner = shell().household(person(household_contact_id))
+    if (!owner) throw new Error(`${person(household_contact_id).name} is not in a household.`)
+    const ownerId = (db().people.find((x) => x.household === owner) || {}).id
+    const r = shell().hhOps.join(contact_id, ownerId, age_group === 'Child' ? 'Minor' : age_group === 'Adult' ? 'Adult' : undefined)
+    return { result: { contact_id, household: r.hh.name }, summary: `Added ${p.name} to ${r.hh.name}`, show: contactShow(contact_id), undo: r.undo }
+  },
+
+  'households.remove_member'({ contact_id }) {
+    const r = shell().hhOps.remove(contact_id, contact_id)
+    return { result: { contact_id, household: r.hh.name }, summary: `Removed ${r.name} from ${r.hh.name}`, show: contactShow(contact_id), undo: r.undo }
+  },
+
+  'households.move_credits'({ from_contact_id, package_id, to }) {
+    person(from_contact_id)
+    const give = {}
+    to.forEach((t) => { give[t.contact_id] = (give[t.contact_id] || 0) + t.credits })
+    const r = shell().hhOps.moveCredits(from_contact_id, package_id, give)
+    return { result: { moved: r.moved, detail: r.text }, summary: r.summary, show: contactShow(from_contact_id), undo: r.undo }
+  },
+
   'contacts.add_note'({ contact_id, note }) {
     const p = person(contact_id)
     const entry = { k: 'note', day: 'Today', t: nowLabel(), body: note, by: 'Milton' }
