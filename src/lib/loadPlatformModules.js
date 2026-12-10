@@ -5,7 +5,7 @@
 const MODULES = [
   'data', 'catalog', 'core', 'home', 'crm', 'record', 'household', 'sched', 'pos', 'inbox',
   'payments', 'services', 'settings', 'docs', 'team', 'clientdata', 'clients',
-  'workouts', 'library', 'customize', 'live', 'builders', 'studio_kit', 'studio',
+  'exlib', 'workouts', 'library', 'customize', 'live', 'builders', 'studio_kit', 'studio',
   'rules', 'plan', 'homecfg', 'app',
 ]
 
