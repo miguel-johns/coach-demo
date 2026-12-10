@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { COACHING_TOOLS } from './coachingCatalog.js'
 
 /*
  * The tool registry. Shared by the chat route (which shows the model each
@@ -606,6 +607,8 @@ export const TOOLS = [
     }),
   },
 ]
+
+TOOLS.push(...COACHING_TOOLS)
 
 export const TOOL_BY_NAME = Object.fromEntries(TOOLS.map((t) => [t.name, t]))
 

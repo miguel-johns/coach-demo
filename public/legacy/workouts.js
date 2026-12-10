@@ -2,6 +2,12 @@
    Replicates the live builder in the Rule Sheet look. The page, the button and the window all say "program". */
 (function(){
   var esc=M.esc, $=M.$, TODAY=DB.TODAY, DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  /* The Milton Exercise Library (exlib.js): ids, aliases and the easier / harder / swap ladders. */
+  var XL=(window.EXLIB&&window.EXLIB.ex)||[], XBY={}, XN={};
+  XL.forEach(function(x){XBY[x.id]=x; XN[x.name.toLowerCase()]=x});
+  XL.forEach(function(x){String(x.aliases||"").split(/[;,]/).forEach(function(a){a=a.trim().toLowerCase(); if(a&&!XN[a]) XN[a]=x})});
+  var XUNIT={"Reps":"reps","Time (sec)":"s","Distance (m) or Time (sec)":"m","Calories or Time":"cal","Time (sec) or Reps":"s"};
+  function xFind(q){ if(q==null||q==="") return null; return XBY[q]||XN[String(q).trim().toLowerCase()]||null }
   /* ---------- exercise library (shared with the Library page) ---------- */
   var EXR=[["Trap bar deadlift","Hinge","Lower","Trap bar","Glutes, hamstrings, back",3,5,1],["Romanian deadlift","Hinge","Lower","Barbell","Hamstrings, glutes",3,8,1],["Deadlift","Hinge","Lower","Barbell","Glutes, hamstrings, back",3,5,1],["Hip thrust","Hinge","Lower","Barbell, bench","Glutes",3,10,1],["Single-leg Romanian deadlift","Hinge","Lower","Dumbbell","Hamstrings, glutes",3,8,0],["Kettlebell swing","Hinge","Conditioning","Kettlebell","Glutes, hamstrings",4,15,1],
     ["Back squat","Squat","Lower","Barbell, rack","Quads, glutes",4,5,1],["Front squat","Squat","Lower","Barbell, rack","Quads, core",3,6,1],["Box squat","Squat","Lower","Barbell, box","Quads, glutes",3,8,1],["Goblet squat","Squat","Lower","Dumbbell","Quads, glutes",3,10,1],["Leg press","Squat","Lower","Machine","Quads, glutes",3,10,0],
@@ -15,7 +21,13 @@
   var UNIT={"Plank":"s","Side plank":"s","Copenhagen plank":"s","Pallof press hold":"s","Farmer carry":"yd","Sled push":"yd","Assault bike":"cal","Row erg":"m","Jump rope":"s"};
   var REVIEW={"Machine chest press":"Filed under Pull by the import. Check the movement.","Leg press":"No coaching cues yet.","Walking lunge":"No video.","Seated cable row":"Possible duplicate of Single-arm cable row.","Row erg":"No coaching cues yet.","Cat-cow":"No video."};
   DB.EX=EXR.map(function(e,i){return {id:"x"+i,name:e[0],move:e[1],cat:e[2],equip:e[3],muscles:e[4],sets:e[5],target:e[6],unit:UNIT[e[0]]||"reps",video:!!e[7],status:REVIEW[e[0]]?"Needs review":"Active",why:REVIEW[e[0]]||"",source:i%7===3?"Your gym":"Milton library",cues:e[7]?"Set up square. Brace before you move. Own the last inch of every rep.":"",updated:"2026-"+(i%3?"10":"11")+"-"+("0"+(1+i%19)).slice(-2)}});
-  function exDef(name){return DB.EX.filter(function(x){return x.name.toLowerCase()===String(name).toLowerCase()})[0]}
+  function exDef(name){
+    var d=DB.EX.filter(function(x){return x.name.toLowerCase()===String(name).toLowerCase()})[0]; if(d) return d;
+    var x=xFind(name); if(!x) return undefined;
+    d=DB.EX.filter(function(e){return e.xid===x.id||e.name.toLowerCase()===x.name.toLowerCase()})[0]; if(d) return d;
+    d={id:"x"+DB.EX.length,xid:x.id,name:x.name,move:x.pattern||"Other",cat:x.primary||"Other",equip:x.equip||"",muscles:[x.primary,x.secondary].filter(Boolean).join(", "),sets:3,target:XUNIT[x.unit]==="s"?30:10,unit:XUNIT[x.unit]||"reps",video:false,status:"Active",why:"",source:"Milton library",cues:"",updated:TODAY};
+    DB.EX.push(d); return d;
+  }
   function mkEx(name,sets,target,unit,load,opt){var d=exDef(name)||{sets:3,target:10,unit:"reps"}; var e={uid:"e"+(++uid),name:name,measure:unit==="s"||unit==="min"?"Time":(unit==="yd"||unit==="m"?"Distance":(unit==="cal"?"Calories":"Reps")),sets:sets||d.sets,target:target||d.target,unit:unit||d.unit,side:false,loadKind:load!=null?"Weight":"Bodyweight",load:load!=null?load:"",tempo:"",rest:90}; if(opt) Object.keys(opt).forEach(function(k){e[k]=opt[k]}); return e}
   var uid=0;
   function parse(e){var m=/(\d+) × (\d+)(?: (sec|yd))?( each)?/.exec(e[1])||[0,3,10], lb=/(\d+(?:\.\d+)?) lb/.exec(e[2]||""), u=m[3]==="sec"?"s":(m[3]||null); return mkEx(e[0],+m[1],+m[2],u||(exDef(e[0])||{}).unit||"reps",lb?+lb[1]:null,{side:!!m[4],note:lb?"":(e[2]||"")})}
@@ -93,9 +105,11 @@
   }
   function said(){ if(lastNew){M.toast('"'+lastNew+'" added to your library as a new movement.'); lastNew=null} }
   function applyDef(e){var d=exDef(e.n); if(d&&e.target===""){e.measure=measureOf(d.unit); e.unit=d.unit; e.sets=d.sets||e.sets}}
-  function applyAlts(e){ if(e&&e.alts&&!e.alts.length&&WB.alts[e.n]) e.alts=clone(WB.alts[e.n]) }
-  var ALT0={"Back squat":[["Box squat","easier"],["Goblet squat","easier"],["Front squat","harder"]],"Bench press":[["Dumbbell bench press","easier"],["Push-up","easier"]],"Deadlift":[["Trap bar deadlift","easier"],["Romanian deadlift","easier"]],"Goblet squat":[["Box squat","easier"],["Front squat","harder"]],"Reverse lunge":[["Step-up","easier"],["Split squat","harder"]],"Split squat":[["Reverse lunge","easier"],["Walking lunge","harder"]],"Plank":[["Dead bug","easier"],["Side plank","harder"]],"Pull-up":[["Lat pulldown","easier"]],"Push-up":[["Dumbbell bench press","easier"]]};
-  Object.keys(ALT0).forEach(function(n){var d=exDef(n); if(!d) return; var a=ALT0[n].filter(function(x){return exDef(x[0])}).map(function(x){return {n:exDef(x[0]).name,d:x[1]}}); if(a.length) WB.alts[d.name]=a});
+  /* Easier and harder options come from the library's ladders, unless the gym saved its own for that movement. */
+  function ladder(name){var x=xFind(name); if(!x) return [];
+    var pick=function(ids,d){return (ids||[]).map(function(id){return XBY[id]}).filter(Boolean).slice(0,2).map(function(y){return {n:y.name,d:d}})};
+    return pick(x.down,"easier").concat(pick(x.up,"harder"))}
+  function applyAlts(e){ if(!e||!e.alts||e.alts.length) return; e.alts=WB.alts[e.n]?clone(WB.alts[e.n]):ladder(e.n) }
 
   /* ---------- seed: the programs and templates that were already in the app ---------- */
   function fromOldEx(e){
@@ -128,7 +142,8 @@
     if(person&&pid&&op.status==="Active"&&DB.CP){var c=DB.CP.get(pid), g=c&&DB.CP.progOn(c,TODAY), i=g?c.programs.indexOf(g):-1; if(i>=0) p.cp={pid:pid,i:i}}
     WB.programs.push(p);
   });
-  TEMPLATES.forEach(function(t){WB.templates.push({name:t.name,type:t.type==="Private"?"person":"class",layout:"days",n:t.weeks.length,workouts:fromOldWeek(t.weeks[0])})});
+  TEMPLATES.forEach(function(t){WB.templates.push({id:t.id,name:t.name,type:t.type==="Private"?"person":"class",layout:"days",n:t.weeks.length,goal:t.goal,origin:"standard",status:"approved",workouts:fromOldWeek(t.weeks[0])})});
+  WB.note={text:"",status:"none",from:""};
 
   /* ---------- who a program is for ---------- */
   function roster(p){
@@ -663,6 +678,115 @@
   document.addEventListener("dragend",function(){drag=null; clearOver()});
 
   /* ---------- the page ---------- */
+  /* ================= The editor's saves, for Milton =================
+     Milton's coaching tools (src/milton/coaching.js) call these. They make the same changes the buttons above make,
+     so a program Milton writes is an ordinary draft the coach can open and edit. */
+  var UNITS=["reps","s","min","m","yd","cal"], LOADS=["none","weight","percent_1rm","rpe","bodyweight"];
+  function apiEx(s){
+    var q=s.exercise_id||s.exercise, x=xFind(q), d=x?exDef(x.name):(q?exDef(q):null);
+    if(!d) throw new Error('"'+(q||"")+'" is not in the exercise library. Use exercises.search for an Exercise ID, or exercises.create to add it.');
+    var u=UNITS.indexOf(s.unit)>=0?s.unit:d.unit, load=LOADS.indexOf(s.load)>=0?s.load:"none";
+    var e={t:"ex",n:d.name,xid:d.xid||null,sets:Math.max(1,Math.min(12,+s.sets||d.sets||3)),measure:measureOf(u),target:s.target==null?String(d.target):String(s.target),unit:u,side:!!s.each_side,
+      load:load,lv:s.load_value==null?"":String(s.load_value),tempo:s.tempo||"",rest:s.rest_sec==null?"":String(s.rest_sec),per:null,alts:[],pick:false,note:s.note||""};
+    if(Array.isArray(s.options)&&s.options.length) e.alts=s.options.map(function(o){var y=xFind(o.exercise_id||o.exercise), dd=y&&exDef(y.name); return dd?{n:dd.name,d:o.kind==="harder"?"harder":"easier"}:null}).filter(Boolean);
+    else applyAlts(e);
+    return e;
+  }
+  function apiItem(s){ if(!s.block||s.block==="single") return apiEx(s);
+    var k=KMAP[s.block]||s.block; if(!KIND[k]) throw new Error('Unknown block "'+s.block+'".');
+    return grp(k,+s.rounds||3,s.rest_sec==null?"":String(s.rest_sec),(s.exercises||[]).map(apiEx),s.title||"")}
+  function apiW(w,i,n){ if(!w||!Array.isArray(w.items)) throw new Error("Each workout needs a name and items.");
+    var day=typeof w.day==="string"?DAYS.indexOf(w.day.slice(0,3)):w.day;
+    return {name:String(w.name||("Workout "+letter(i))).trim(),day:day>=0&&day<7?day:null,items:w.items.map(apiItem)}}
+  function apiWeek(list){ if(list.length>7) throw new Error("A week holds at most 7 workouts."); var ws=list.map(apiW);
+    ws.forEach(function(w,i){ if(w.day==null) w.day=SPREAD[ws.length][i] }); ws.sort(byDay); return ws}
+  function mustProg(id){var p=prog(id); if(!p) throw new Error('No program with id "'+id+'". Use programs.list.'); return p}
+  function mustClass(id){var c=CLASSES.filter(function(x){return x.id===id})[0]; if(!c) throw new Error('No class with id "'+id+'".'); return c}
+  function summary(p){return {program_id:p.id,name:p.name,type:p.type==="person"?"individual":"class",status:p.archived?"archived":p.status,by_milton:p.origin==="milton",
+    client_ids:p.type==="person"?p.assigned.slice():[],intended_for:p.forPid||p.forClass||null,classes:p.classes.slice(),coach:p.coach,start:p.start||null,weeks:p.weeks.length,workouts_per_week:(p.weeks[0]||[]).length,goal:p.goal||""}}
+  function exOut(e){return {exercise:e.n,exercise_id:e.xid||(exDef(e.n)||{}).xid||null,sets:e.per?e.per.length:e.sets,target:e.per?e.per.map(function(x){return x.t}):e.target,unit:e.unit,each_side:e.side,load:e.load,load_value:e.lv||null,rest_sec:e.rest||null,note:e.note||"",options:e.alts.map(function(a){return a.n+" ("+a.d+")"})}}
+  function wOut(w){return {name:w.name,day:DAYS[w.day],items:w.items.map(function(it){return it.t==="ex"?exOut(it):{block:it.k,title:it.title,rounds:it.rounds,exercises:it.c.map(exOut)}})}}
+  function capture(pids){var cp={};
+    (pids||[]).forEach(function(id){var c=DB.CP&&DB.CP.get(id); if(c&&c.programs) cp[id]=c.programs.map(function(g){return {g:g,end:g.end,name:g.name,rot:g.rot,workouts:g.workouts}})});
+    var before={programs:clone(WB.programs),templates:clone(WB.templates),note:clone(WB.note),cp:cp};
+    return function(){WB.programs=before.programs; WB.templates=before.templates; WB.note=before.note;
+      Object.keys(before.cp).forEach(function(id){var c=DB.CP.get(id); c.programs.length=0; before.cp[id].forEach(function(s){s.g.end=s.end; s.g.name=s.name; s.g.rot=s.rot; s.g.workouts=s.workouts; c.programs.push(s.g)})});
+      S=M.route.id?prog(M.route.id):null; if(M.route.page==="workouts"&&M.route.id&&!S) M.go({page:"workouts"}); else re()}}
+  function tplOut(t,i){return {template_id:t.id||("tp_"+i),name:t.name,source:t.origin==="standard"?"Milton Standard":(t.origin==="import"?"Imported":"Your gym"),status:t.status==="needs_approval"?"needs_approval":"approved",
+    type:t.type==="class"?"class":"individual",weeks:t.n||4,goal:t.goal||"",workouts:t.workouts.map(wOut)}}
+  function tplIdx(id){var i=WB.templates.map(function(t,j){return t.id||("tp_"+j)}).indexOf(id); if(i<0) throw new Error('No template with id "'+id+'". Use programs.list_templates.'); return i}
+
+  /* Imported templates: plain text is read as data. Headings start templates and workouts; "3x10" lines are exercises; other lines go to the note. */
+  function parseUpload(text,file){
+    var lines=String(text||"").replace(/\r/g,"").split("\n"), tpls=[], t=null, w=null, note=[];
+    var isTpl=function(s){return /^(#\s*)?(template|program)\s*[:\-]/i.test(s)||/^#\s+/.test(s)}, isW=function(s){return /^(##\s*)?(day|workout|session|week\s*\d+\s*day)\b/i.test(s)||(/:$/.test(s)&&s.length<60&&!/\d+\s*x\s*\d+/i.test(s))};
+    var isNote=function(s){return /^(note|notes|guideline|rule)s?\s*[:\-]/i.test(s)};
+    var startT=function(name){t={id:"tpi"+Date.now().toString(36)+tpls.length,name:name,type:"person",layout:"days",n:4,origin:"import",status:"needs_approval",from:file,raw:[],workouts:[]}; tpls.push(t); w=null};
+    lines.forEach(function(raw){var s=raw.trim().replace(/^[-*•]\s*/,""); if(!s) return;
+      if(isNote(s)){note.push(s.replace(/^[a-z]+\s*[:\-]\s*/i,"")); return}
+      if(isTpl(s)){startT(s.replace(/^#+\s*/,"").replace(/^(template|program)\s*[:\-]\s*/i,"").trim()||"Imported template"); return}
+      if(isW(s)){ if(!t) startT(String(file||"Imported template").replace(/\.[a-z0-9]+$/i,"")); w={name:s.replace(/^#+\s*/,"").replace(/:$/,"").trim(),lines:[]}; t.raw.push(w); return}
+      if(/\d+\s*x\s*\d+|\d+\s*rounds?/i.test(s)){ if(!t) startT(String(file||"Imported template").replace(/\.[a-z0-9]+$/i,"")); if(!w){w={name:"Workout "+letter(t.raw.length),lines:[]}; t.raw.push(w)} w.lines.push(s.replace(/(\d+)\s*[x×]\s*(\d+)/i,"$1x$2")); return}
+      if(/weeks?/i.test(s)&&t){var m=/(\d+)\s*weeks?/i.exec(s); if(m) t.n=Math.min(12,Math.max(1,+m[1]))}
+      if(s.length>20) note.push(s)});
+    tpls.forEach(function(x){x.workouts=x.raw.filter(function(r){return r.lines.length}).slice(0,7).map(function(r,i,arr){return {name:r.name,day:SPREAD[Math.min(7,arr.length)][i],items:parsePaste(r.lines.join("\n"))}}); delete x.raw});
+    lastNew=null;
+    return {templates:tpls.filter(function(x){return x.workouts.length}),note:note.join("\n").slice(0,2000)};
+  }
+
+  M.wbOps={
+    capture:capture,
+    find:function(q){return xFind(q)},
+    ladder:function(q){var x=xFind(q); return x?{easier:(x.down||[]).map(function(id){return XBY[id]}).filter(Boolean),harder:(x.up||[]).map(function(id){return XBY[id]}).filter(Boolean),swaps:(x.subs||[]).map(function(id){return XBY[id]}).filter(Boolean)}:null},
+    library:function(){return XL},
+    classes:function(){return CLASSES.map(function(c){return {class_id:c.id,name:c.name,kind:c.kind,days:c.days.map(function(d){return DAYS[d]}),time:c.time,roster:c.roster()}})},
+    list:function(){return WB.programs.map(summary)},
+    get:function(id){var p=mustProg(id); return Object.assign(summary(p),{layout:p.layout,weeks_detail:p.weeks.map(function(ws,i){return {week:i+1,workouts:ws.map(wOut)}})})},
+    raw:function(id){return mustProg(id)},
+    templates:function(){return WB.templates.map(tplOut)},
+    note:function(){return clone(WB.note)},
+    createDraft:function(o){
+      var n=Math.max(1,Math.min(12,+o.weeks||4)), ws;
+      if(o.template_id){var t=WB.templates[tplIdx(o.template_id)]; if(t.status==="needs_approval") throw new Error("That template still needs the owner's approval."); ws=clone(t.workouts)}
+      else ws=apiWeek(o.workouts||[]);
+      var p=blankProg({name:String(o.name||"Untitled program").trim(),type:o.class_id?"class":"person",origin:"milton",layout:"days",goal:o.goal||"",coach:o.coach||M.you().name,
+        forPid:o.client_id||null,forClass:o.class_id||null,fromTpl:o.template_id||null,weeks:Array.from({length:n},function(){return clone(ws)})});
+      p.fw=-1; WB.programs.unshift(p); syncAll(); return p},
+    saveWorkout:function(o){var p=mustProg(o.program_id), wk=(+o.week||1)-1; if(!p.weeks[wk]) throw new Error("Week "+(wk+1)+" is not in this program. It has "+p.weeks.length+".");
+      var w=apiW(o.workout,0), ws=p.weeks[wk]; if(w.day==null) w.day=freeDay(ws);
+      var j=o.replace_name!=null?ws.map(function(x){return x.name}).indexOf(o.replace_name):-1; if(j<0) j=ws.map(function(x){return x.day}).indexOf(w.day);
+      if(j>=0) ws[j]=w; else { if(ws.length>=7) throw new Error("Week "+(wk+1)+" already has 7 workouts."); ws.push(w) }
+      ws.sort(byDay); p.dirty=true; syncAll(); return {program:p,week:wk+1,workout:w}},
+    copyWeek:function(o){var p=mustProg(o.program_id), f=(+o.from_week||1)-1; if(!p.weeks[f]) throw new Error("No week "+(f+1)+".");
+      (o.to_weeks||[]).forEach(function(t){t=+t-1; if(t<0||t>11) throw new Error("Weeks run 1 to 12."); while(p.weeks.length<=t) p.weeks.push([]); p.weeks[t]=clone(p.weeks[f])});
+      p.dirty=true; syncAll(); return p},
+    setOptions:function(o){var p=mustProg(o.program_id), x=xFind(o.exercise_id||o.exercise), name=x?(exDef(x.name)||{}).name:o.exercise, n=0;
+      var alts=(o.options||[]).map(function(a){var y=xFind(a.exercise_id||a.exercise), d=y&&exDef(y.name); if(!d) throw new Error('"'+(a.exercise_id||a.exercise)+'" is not in the exercise library.'); return {n:d.name,d:a.kind==="harder"?"harder":"easier"}});
+      p.weeks.forEach(function(ws){ws.forEach(function(w){w.items.forEach(function(it){(it.t==="ex"?[it]:it.c).forEach(function(e){ if(e.n===name){e.alts=clone(alts); n++} })})})});
+      if(!n) throw new Error(name+" is not in this program."); p.dirty=true; syncAll(); return {program:p,changed:n,exercise:name}},
+    saveTemplate:function(o){var p=mustProg(o.program_id), name=String(o.name||p.name).trim();
+      var t={id:"tpg"+Date.now().toString(36),name:name,n:p.weeks.length,type:p.type,layout:p.layout,goal:p.goal,origin:"gym",status:"approved",workouts:clone(p.weeks[0]).map(function(w){return {name:w.name,day:w.day,items:w.items}})};
+      var i=WB.templates.map(function(x){return x.name}).indexOf(name); if(i>=0){t.id=WB.templates[i].id||t.id; WB.templates[i]=t} else WB.templates.push(t); syncAll(); return t},
+    assign:function(o){var p=mustProg(o.program_id); if(p.archived) throw new Error("This program is archived. Restore it first.");
+      if(!p.weeks[0]||!p.weeks[0].length) throw new Error("This program has no workouts yet.");
+      if(p.type==="person"){ if(!o.client_id) throw new Error("An individual program needs a client_id."); if(!M.person(o.client_id)) throw new Error('No contact with id "'+o.client_id+'".'); p.assigned=[o.client_id]}
+      else { if(!o.class_id) throw new Error("A class program needs a class_id."); mustClass(o.class_id); if(p.classes.indexOf(o.class_id)<0) p.classes.push(o.class_id)}
+      p.start=o.start||p.start||nextMonday(); p.status="live"; p.typeMsg=null; p.dirty=true; syncAll(); return p},
+    unassign:function(o){var p=mustProg(o.program_id); p.assigned=[]; p.classes=[]; p.extra=[]; p.status="draft"; p.dirty=true; syncAll(); return p},
+    archive:function(o){var p=mustProg(o.program_id); p.archived=true; p.dirty=true; syncAll(); return p},
+    createExercise:function(o){var name=nice(o.name); if(exDef(name)) throw new Error(name+" is already in the library. Use exercises.search.");
+      var d={id:"x"+DB.EX.length,xid:"GYM"+(DB.EX.length+1),name:name,move:o.pattern||"Other",cat:o.primary||"Other",equip:o.equipment||"",muscles:o.primary||"",sets:3,target:10,unit:UNITS.indexOf(o.unit)>=0?o.unit:"reps",video:false,status:"Needs review",why:"Added by Milton. Add cues and a video.",source:"Your gym",cues:o.cues||"",updated:TODAY,wbNew:true};
+      DB.EX.push(d); XL.push({id:d.xid,name:name,aliases:"",pattern:d.move,primary:d.cat,secondary:"",equip:d.equip,unit:"Reps",level:"",caution:o.caution||"",subs:[],up:[],down:[],gym:true}); XBY[d.xid]=XL[XL.length-1]; XN[name.toLowerCase()]=XL[XL.length-1]; return d},
+    importUpload:function(text,file){var r=parseUpload(text,file); r.templates.forEach(function(t){WB.templates.push(t)});
+      if(r.note) WB.note={text:r.note,status:"draft",from:file||"Pasted text"}; syncAll(); return r},
+    approve:function(o){var out=[]; (o.template_ids||[]).forEach(function(id){var t=WB.templates[tplIdx(id)]; t.status="approved"; if(t.origin==="import") t.origin="gym"; out.push(t.name)});
+      if(o.note){ if(!WB.note.text) throw new Error("There is no programming note to approve."); if(typeof o.note==="string") WB.note.text=o.note.slice(0,2000); WB.note.status="approved"}
+      syncAll(); return out},
+    editTemplate:function(id,patch){var t=WB.templates[tplIdx(id)]; if(patch.name) t.name=String(patch.name).trim(); if(patch.text!=null){var ws=[]; String(patch.text).split(/\n(?=\S[^\n]*:\s*$)/m).forEach(function(b){var l=b.split("\n"), h=l.shift().replace(/:\s*$/,"").trim(), it=parsePaste(l.join("\n")); if(it.length) ws.push({name:h,day:SPREAD[Math.min(7,ws.length+1)][ws.length],items:it})}); if(ws.length) {ws=ws.slice(0,7); ws.forEach(function(w,i){w.day=SPREAD[ws.length][i]}); t.workouts=ws}} lastNew=null; return t},
+    tplText:function(id){var t=WB.templates[tplIdx(id)]; return t.workouts.map(function(w){return w.name+":\n"+w.items.map(function(it){var f=function(e){return e.n+" "+(e.per?e.per.length:e.sets)+"x"+(e.target||"")+(e.unit!=="reps"?e.unit:"")}; return it.t==="ex"?f(it):it.c.map(f).join("\n")}).join("\n")}).join("\n\n")},
+    removeTemplate:function(id){WB.templates.splice(tplIdx(id),1); syncAll()}
+  };
+
   M.pages.workouts={
     title:"Workout Builder",
     tabs:function(r){ if(r.id) return null; return [["live","Live",cnt("live")],["draft","Drafts",cnt("draft")],["archived","Archived",cnt("archived")],["tpl","Templates",cnt("tpl")]] },

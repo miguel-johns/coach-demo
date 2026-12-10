@@ -33,6 +33,10 @@ function navigate(M, show) {
     M.acts.record(show.id)
     return
   }
+  if (show.page === 'workouts' && show.id) {
+    M.go({ page: 'workouts', id: show.id })
+    return
+  }
   if (show.date && M.schedDay) M.schedDay(show.date)
   M.go({ page: show.page, tab: show.tab })
   if (show.session && M.sess?.open && M.sess.find(show.session.join('|'))) M.sess.open(...show.session)

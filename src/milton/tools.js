@@ -2,6 +2,7 @@ import { TOOL_BY_NAME } from './catalog.js'
 import { db, shell, refresh } from './store.js'
 import { write, confirm, readExtra } from './actions.js'
 import { record, addPending, getPending, resolvePending } from './activity.js'
+import { coachRead, coachWrite, coachConfirm } from './coaching.js'
 
 /* Tool bodies. Each one reads the shared gym store and returns short JSON with ids. */
 
@@ -363,7 +364,9 @@ const run = {
   },
 }
 
-Object.assign(run, readExtra)
+Object.assign(run, readExtra, coachRead)
+Object.assign(write, coachWrite)
+Object.assign(confirm, coachConfirm)
 
 /* Runs a confirmed plan, records it in Activity and redraws the screens. */
 export function applyPending(id, asked, values = {}) {
@@ -390,6 +393,16 @@ export async function runTool(name, input, asked = '') {
   try {
     if (def.tier === 'write') {
       const out = body(parsed.data)
+      if (out.needsConfirm) {
+        const id = addPending({ ...out.needsConfirm, tool: name })
+        return {
+          status: 'waiting_for_owner',
+          confirmation_id: id,
+          shown_to_owner: out.needsConfirm.title,
+          action_button: out.needsConfirm.action || 'Confirm',
+          note: 'This program is live, so a card is on screen. Nothing has changed yet. Tell the coach to tap the button.',
+        }
+      }
       if (out.summary) record({ asked, tool: name, summary: out.summary, undo: out.undo ? () => (out.undo(), refresh()) : null })
       refresh()
       return out.summary ? { ...out.result, done: out.summary, can_undo: !!out.undo, show: out.show } : out.result
