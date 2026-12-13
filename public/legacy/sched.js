@@ -81,6 +81,37 @@
     past("dana","g5","out","Checked out"); past("leah","g6","late","Late cancel, credit used");
   })();
 
+  /* A full week of bookings, Mon Nov 16 to Sun Nov 22: 1-on-1 training, semi-private and small group
+     classes, Recovery Room and massage. Anything before 4:10 PM on Fri, Nov 20 has already happened.
+     Each row is [time, service id, people]; a third "status" map marks no shows and late cancels. */
+  (function(){
+    var WEEK={
+      "2026-11-16":[["5:30 AM","semi",["tom","ava","marcusb"]],["6:30 AM","semi",["elenav","haroldj"]],["9:00 AM","pt",["tashac"]],["9:00 AM","rr",["waltb"]],["10:00 AM","mass",["reneed"]],["11:00 AM","pt",["jordank"]],["12:00 PM","semi",["anikas","bril","priya"]],["2:00 PM","pt",["marcus"]],["2:00 PM","mass",["elenav"]],["3:00 PM","rr",["tom"]],["4:00 PM","pt",["jordan"]],["5:30 PM","sgt",["ava","marcusb","haroldj","tashac","bril","waltb"]],["6:30 PM","rr",["anikas"]]],
+      "2026-11-17":[["5:30 AM","semi",["jordank","anikas","reneed"]],["9:00 AM","pt",["waltb"]],["10:00 AM","pt",["bril"]],["10:00 AM","rr",["haroldj"]],["11:30 AM","mass",["tashac"]],["12:00 PM","semi",["tom","elenav"]],["12:10 PM","rr",["ava"]],["2:00 PM","pt",["priya"]],["3:30 PM","mass",["marcusb"]],["4:00 PM","pt",["jordan"],{jordan:"noshow"}],["5:30 PM","semi",["marcus","haroldj","jordank"]],["5:30 PM","sgt",["tom","ava","elenav","reneed","waltb"]],["6:30 PM","rr",["bril"]]],
+      "2026-11-18":[["5:30 AM","semi",["tom","ava","marcusb","haroldj"]],["6:30 AM","semi",["elenav","bril"]],["9:00 AM","pt",["tashac"]],["9:00 AM","rr",["reneed"]],["10:00 AM","mass",["anikas"]],["11:00 AM","pt",["jordank"]],["12:00 PM","semi",["priya","waltb"],{waltb:"late"}],["2:00 PM","mass",["jordan"]],["3:00 PM","rr",["marcusb"]],["4:00 PM","pt",["marcus"]],["5:30 PM","sgt",["ava","haroldj","tashac","bril","elenav","anikas","reneed"]],["6:30 PM","rr",["tom","waltb"]]],
+      "2026-11-19":[["5:30 AM","semi",["jordank","anikas","reneed"]],["9:00 AM","pt",["waltb"]],["10:00 AM","pt",["bril"]],["10:00 AM","rr",["tashac"]],["11:30 AM","mass",["elenav"]],["12:00 PM","semi",["tom","ava","haroldj"]],["2:00 PM","pt",["priya"]],["3:30 PM","mass",["marcusb"]],["4:00 PM","pt",["jordan"]],["5:30 PM","sgt",["tom","elenav","jordank","waltb","marcus"],{marcus:"late"}],["6:30 PM","rr",["ava"]]],
+      "2026-11-20":[["5:30 AM","semi",["tom","ava","marcusb"]],["9:00 AM","pt",["tashac"]],["9:00 AM","rr",["haroldj"]],["10:00 AM","mass",["reneed"]],["11:00 AM","pt",["jordank"]],["12:00 PM","semi",["haroldj"]],["2:00 PM","mass",["anikas"]],["3:00 PM","rr",["elenav"]],["3:30 PM","mass",["priya"],{priya:"in"}],["5:30 PM","sgt",["bril","waltb"]]],
+      "2026-11-21":[["9:00 AM","semi",["tom","ava","elenav","bril"]],["10:00 AM","pt",["jordank"]],["10:00 AM","mass",["tashac"]],["11:00 AM","pt",["marcus"]],["11:30 AM","mass",["anikas"]],["12:00 PM","semi",["waltb","haroldj"]],["12:10 PM","rr",["reneed"]],["2:00 PM","mass",["marcusb"]],["3:00 PM","rr",["ava"]]],
+      "2026-11-22":[["9:00 AM","rr",["waltb"]],["10:00 AM","mass",["elenav"]],["10:00 AM","pt",["priya"]],["11:30 AM","mass",["jordank"]],["12:10 PM","rr",["bril"]]]
+    };
+    var OUT={out:"Checked out",late:"Late cancel",noshow:"No show"}, n=0;
+    Object.keys(WEEK).sort().forEach(function(iso){
+      WEEK[iso].forEach(function(row){
+        var s=DB.SERVICES.filter(function(x){return x.id===row[1]})[0]; if(!s) return;
+        row[2].forEach(function(id){
+          var p=M.person(id); if(!p) return;
+          var isToday=iso===TODAY, done=iso<TODAY||(isToday&&toMin(row[0])<DB.NOW);
+          var status=(row[3]&&row[3][id])||(done?"out":"booked");
+          var a={id:"wk"+(n++),day:isToday?"Today":dayLabel(iso),today:isToday,time:row[0],title:s.title,where:s.where,status:status};
+          if(s.price){a.due=s.price; a.paid=status!=="noshow"} else a.free=true;
+          if(status==="booked"||status==="in") p.appts.push(a);
+          else p.visits.unshift([isToday?"Fri, Nov 20":a.day,a.time,a.title,OUT[status],a]);
+        });
+      });
+    });
+    M.people().forEach(function(p){sortAppts(p)});
+  })();
+
   /* every session on a date: upcoming ones from each person, plus ones finished today */
   function sessions(iso){
     var out=[];
