@@ -223,14 +223,64 @@
     return h;
   }
   function weekStart(iso){return M.addDays(iso,-((dow(iso)+6)%7))}
+  /* Week view: a time grid in 30-minute rows. Sessions in the same half hour stack in their day's cell.
+     Hovering or focusing a session shows its card, filled from WKPOP. */
+  var WKPOP={};
+  function initialsOf(n){return n.split(/\s+/).map(function(w){return w[0]}).join("").slice(0,2).toUpperCase()}
+  function staffOf(where){var t=DB.TEAM.filter(function(t){return where.indexOf(M.first(t.name))>=0})[0]; return t?{k:"Coach",name:t.name}:{k:"Room",name:where.replace(/^with /,"")}}
+  function popHTML(o){
+    var who=staffOf(o.where), left=o.cap?Math.max(o.cap-o.booked,0):0;
+    return '<div class="wp-t">'+esc(o.name)+'</div><div class="wp-when">'+DOW[dow(o.iso)]+", "+M.fd(o.iso)+" · "+o.time+" – "+fromMin(toMin(o.time)+o.len)+'</div>'
+      +'<div class="wp-who"><span class="av">'+initialsOf(who.name)+'</span><div><div class="wp-k">'+who.k+':</div><b>'+esc(who.name)+'</b></div></div>'
+      +(o.cap?'<div class="wp-cnt">'+o.booked+" of "+o.cap+" booked · "+(left?left+(left===1?" spot":" spots")+" remaining":"Full")+'</div>':"")
+      +'<div class="wp-k">'+(o.ms.length===1?"Client":"Clients")+'</div>'
+      +(o.ms.length?'<ul>'+o.ms.map(function(x){return '<li><span class="av cl">'+esc(x.p.initials)+'</span><div><b>'+esc(x.p.name)+'</b><span>'+label[x.a.status].toLowerCase()+'</span></div></li>'}).join("")+'</ul>':'<p class="wp-none">Nobody booked yet.</p>')
+      +'<div class="wp-foot">'+o.hint+'</div>';
+  }
+  function weekItems(d){
+    var p=dayParts(d,st.coach), out=[];
+    p.groups.forEach(function(g){var live=g.ms.filter(coming); out.push({iso:d,time:g.time,len:g.len,name:g.name,where:g.where,cap:g.cap,booked:live.length,ms:g.ms,act:"gopen",id:g.key,hint:"Click to open class attendance"})});
+    p.singles.forEach(function(x){var s=svcOf(x.a), cap=s.cap||0; out.push({iso:d,time:x.a.time,len:lenOf(x.a),name:cap?x.a.title.replace(/, \d+ min/,""):x.p.name,title:x.a.title.replace(/, \d+ min/,""),where:x.a.where,cap:cap,booked:coming(x)?1:0,ms:[x],act:"sessopen",id:x.p.id+"|"+x.a.id,dim:x.a.status==="canceled",hint:"Click to open session"})});
+    DB.openSessions.forEach(function(o){ if(o.iso!==d||(st.coach!=="Everyone"&&o.where.indexOf(M.first(st.coach))<0)) return;
+      if(sessions(d).some(function(x){return x.a.time===o.time&&x.a.title===o.title&&x.a.status!=="canceled"})) return;
+      var s=svcOf(o); out.push({iso:d,time:o.time,len:o.len,name:o.title.replace(/, \d+ min/,""),where:o.where,cap:s.cap||0,booked:0,ms:[],act:"booknow",id:"",hint:"Click to book someone in"})});
+    return out.sort(function(a,b){return toMin(a.time)-toMin(b.time)});
+  }
   function weekHTML(){
-    var s=weekStart(st.date), h='<div class="wk">';
-    for(var i=0;i<7;i++){
-      var d=M.addDays(s,i), list=sessions(d);
-      h+='<button class="wkd'+(d===TODAY?" today":"")+'" data-act="sday" data-id="'+d+'"><span class="k">'+DOW[dow(d)]+" "+(+d.slice(8))+'</span>'+(list.length?list.slice(0,4).map(function(x){return '<span class="wks"><b>'+x.a.time.replace(":00","")+"</b> "+esc(x.p.first)+'</span>'}).join("")+(list.length>4?'<span class="m">'+(list.length-4)+" more</span>":""):"")+'</button>';
+    var s=weekStart(st.date), days=[], lo=5*60, hi=20*60;
+    WKPOP={};
+    for(var i=0;i<7;i++){var d=M.addDays(s,i), it=weekItems(d); days.push({iso:d,items:it}); it.forEach(function(o){var m=toMin(o.time); lo=Math.min(lo,m-m%30); hi=Math.max(hi,m-m%30)})}
+    var h='<div class="wkg" role="grid" aria-label="Week of '+M.fd(s)+'"><div class="wkh wkc0" aria-hidden="true"></div>';
+    days.forEach(function(d){h+='<button class="wkh'+(d.iso===TODAY?" today":"")+'" data-act="sday" data-id="'+d.iso+'" aria-label="Open '+longDay(d.iso)+'"><span>'+DOW[dow(d.iso)]+'</span><b>'+M.fd(d.iso)+'</b></button>'});
+    var n=0;
+    for(var t=lo;t<=hi;t+=30){
+      h+='<div class="wkt">'+fromMin(t)+'</div>';
+      days.forEach(function(d){
+        h+='<div class="wkcell'+(d.iso===TODAY?" today":"")+'">';
+        d.items.forEach(function(o){var m=toMin(o.time); if(m-m%30!==t) return;
+          var k="w"+(n++); WKPOP[k]=popHTML(o);
+          h+='<button class="wke'+(o.dim?" dim":"")+'" data-act="'+o.act+'" data-id="'+esc(o.id)+'" data-pop="'+k+'" aria-describedby="wkpop"><span class="tm">'+o.time+(o.cap?" · "+o.booked+"/"+o.cap:"")+'</span><span class="nm">'+esc(o.name)+'</span></button>'});
+        h+='</div>';
+      });
     }
     return h+'</div>';
   }
+  (function(){
+    var pop=document.createElement("div"); pop.id="wkpop"; pop.className="wkpop"; pop.setAttribute("role","tooltip"); pop.hidden=true; document.body.appendChild(pop);
+    var hide=function(){pop.hidden=true};
+    var show=function(b){
+      var html=WKPOP[b.getAttribute("data-pop")]; if(!html) return hide();
+      pop.innerHTML=html; pop.hidden=false;
+      var r=b.getBoundingClientRect(), w=pop.offsetWidth, ph=pop.offsetHeight, gap=10;
+      var top=r.top-ph-gap>=8?r.top-ph-gap:Math.min(r.bottom+gap,window.innerHeight-ph-8);
+      pop.style.top=Math.max(8,top)+"px"; pop.style.left=Math.max(8,Math.min(r.left+r.width/2-w/2,window.innerWidth-w-8))+"px";
+    };
+    document.addEventListener("mouseover",function(e){var b=e.target.closest&&e.target.closest(".wke"); if(b) show(b); else if(!pop.hidden&&!(document.activeElement&&document.activeElement.classList&&document.activeElement.classList.contains("wke"))) hide()});
+    document.addEventListener("focusin",function(e){var b=e.target.closest&&e.target.closest(".wke"); if(b) show(b); else hide()});
+    document.addEventListener("click",hide,true);
+    document.addEventListener("scroll",hide,true);
+    document.addEventListener("keydown",function(e){if(e.key==="Escape") hide()});
+  })();
   function listHTML(){
     var all=[]; for(var i=0;i<14;i++) all=all.concat(sessions(M.addDays(TODAY,i)));
     return all.length?all.map(function(x){return rowHTML(x,true)}).join(""):'<div class="empty"><span>Nothing booked in the next two weeks.</span></div>';
