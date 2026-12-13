@@ -613,7 +613,29 @@ dd{margin:1px 0 0;font-weight:500;overflow-wrap:anywhere}
 .pos .pseg{display:flex;gap:6px;flex-wrap:wrap}
 .pos .pseg button{height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--soft);font-weight:600;font-size:13.5px;color:var(--ink2)}
 .pos .pseg button[aria-pressed="true"]{background:var(--ocean);border-color:var(--ocean);color:#fff}
+.pos .rail-foot{max-height:72%;overflow:auto;flex:none}
+.pos .payline{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13.5px;color:var(--ink2);background:var(--mist);border:1px solid var(--mist-line);border-radius:10px;padding:4px 6px 4px 12px}
+.pos .payline b{color:var(--navy)}
+.pos .onfile{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 12px;background:var(--soft)}
+.pos .onfile b{flex:1;font-weight:600}
+.pos .onfile svg{flex:none;color:var(--ocean)}
+.pos .entry{display:grid;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--soft);text-align:left;width:100%}
+.pos .entry:hover{border-color:var(--mist-line)}
+.pos .entry .e3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.pos .entry .e2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pos .fake{height:42px;border:1px solid var(--line);border-radius:10px;background:var(--panel);display:flex;align-items:center;padding:0 12px;color:var(--ph);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+.pos .fake.full{color:var(--navy)}
+.pos .secure{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ok)}
+.pos .bankgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.pos .bankgrid button{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:600;font-size:13px;color:var(--navy);padding:0 6px}
+.pos .bankgrid button:hover{background:var(--mist);border-color:var(--mist-line)}
+.pos .waiting{border:1px dashed var(--mist-line);border-radius:10px;padding:16px 14px;background:var(--soft);color:var(--ink2);font-size:13.5px;text-align:center}
+.pos .terms{margin:0;font-size:12.5px;color:var(--ink2);line-height:1.4}
+.pos .fine{margin:0;font-size:12px;color:var(--muted)}
+.pos .pcustom{display:grid;gap:8px;border:1px solid var(--mist-line);background:var(--soft);border-radius:12px;padding:10px}
+.pos .pcustom .cu2{display:grid;grid-template-columns:104px 1fr;gap:8px}
 @media (max-width:860px){
+  .pos .rail-foot{max-height:none;overflow:visible}
   .pos .pmain{display:block}
   .pos .catalog,.pos .rail{max-height:none;overflow:visible}
   .pos .rail{border-left:0;border-top:1px solid var(--line)}
