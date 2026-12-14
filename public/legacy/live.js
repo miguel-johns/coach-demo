@@ -12,12 +12,13 @@
   function mk(c,name,n,target,unit,w,rx,swap){var sets=[],i; for(i=0;i<n;i++) sets.push({r:String(target),w:w==null?"":String(w),done:false}); return {name:name,rx:rx||(n+" × "+target+(unit&&unit!=="reps"?" "+unit:"")+(w!=null&&w!==""?" · "+w+" lb":"")),unit:unit||"reps",sets:sets,rest:restOf(name,w),note:"",last:lastOf(c,name),swap:swap||"",hasLb:w!=null&&w!==""}}
   /* a lane is one client's workout */
   function laneFromProgram(pid,iso,letter){
-    var p=M.person(pid), c=CP.get(pid), S=CP.slots(c), s;
-    if(letter){var g=CP.progOn(c,TODAY); if(!g||!g.workouts||!g.workouts[letter]) return null; s=S.filter(function(x){return x.prog===g&&x.workout===letter&&x.status==="planned"})[0]||{prog:g,workout:letter,wname:g.workouts[letter].name,status:"planned",iso:TODAY}; s={prog:s.prog,workout:letter,wname:g.workouts[letter].name,status:"planned",iso:TODAY,real:s}}
+    var c=CP.get(pid), S=CP.slots(c), s;
+    if(iso&&letter) s=S.find(function(x){return x.iso===iso&&x.workout===letter});
+    else if(letter){var g=CP.progOn(c,TODAY); if(!g||!g.workouts||!g.workouts[letter]) return null; s=S.filter(function(x){return x.prog===g&&x.workout===letter&&x.status==="planned"})[0]||{prog:g,workout:letter,wname:g.workouts[letter].name,status:"planned",iso:TODAY}; s={prog:s.prog,workout:letter,wname:g.workouts[letter].name,status:"planned",iso:TODAY,real:s}}
     else s=S.filter(function(x){return x.iso===(iso||TODAY)&&x.workout})[0]||S.filter(function(x){return x.status==="planned"&&x.workout})[0];
     if(!s) return null;
     var ex=CP.exercises(c,s.real||s,S).map(function(e){var m=/(\d+) × (\d+)(.*)/.exec(e[1])||[0,3,10,""], lb=/(\d+(?:\.\d+)?) lb/.exec(e[2]||""); return mk(c,e[0],+m[1],m[2],(m[3]||"").trim()||"reps",lb?lb[1]:null,e[1]+(e[2]?" · "+e[2]:""),e[4]?"Swapped from "+e[4].from+" · "+e[4].why:"")});
-    return {pid:pid,iso:letter?TODAY:s.iso,title:"Workout "+s.workout+(s.wname?" · "+s.wname:""),workout:s.workout,ex:ex,restEnd:0,restFor:"",changes:[]};
+    return {pid:pid,iso:s.iso,title:"Workout "+s.workout+(s.wname?" · "+s.wname:""),workout:s.workout,ex:ex,restEnd:0,restFor:"",changes:[]};
   }
   function laneFromBuilder(pid,day,title){
     var c=CP.get(pid), ex=[]; day.items.forEach(function(it){(it.g?it.items:[it]).forEach(function(e){var n=it.g?Math.max(e.sets,it.rounds):e.sets; if(it.g&&/Warm|Cool/.test(it.kind)) return; ex.push(mk(c,e.name,n,e.target,e.unit,e.loadKind==="Weight"&&e.load!==""?e.load:null))})});
@@ -25,9 +26,9 @@
   }
   function start(lanes){ M.closePanel(); L={lanes:lanes,cur:0,t0:Date.now(),done:false,view:false,pick:null,adding:false,mode:"all",rack:null,sending:false}; draw(); if(!tick) tick=setInterval(beat,500) }
   function open(pid,iso,letter){
-    var p=M.person(pid), c=CP.get(pid), key=iso||TODAY, saved=!letter&&c.live&&c.live[key];
-    if(saved){L={lanes:[JSON.parse(JSON.stringify(saved))],cur:0,view:true,done:false}; return draw()}
-    var ln=laneFromProgram(pid,iso,letter); if(!ln) return M.toast(p.first+" has no program yet. Write one in Workout Builder first.");
+    var p=M.person(pid), c=CP.get(pid), key=iso||TODAY, saved=c.live&&c.live[key];
+    if(saved&&(!letter||(iso&&saved.workout===letter))){L={lanes:[JSON.parse(JSON.stringify(saved))],cur:0,view:true,done:false}; return draw()}
+    var ln=laneFromProgram(pid,iso,letter); if(!ln) return M.toast(iso&&letter?"No workout is assigned to this session.":p.first+" has no program yet. Write one in Workout Builder first.");
     start([ln]);
   }
   function openClass(){
