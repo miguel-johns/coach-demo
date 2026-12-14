@@ -162,10 +162,24 @@
   /* ---------- the client's current program, for the Coaching card and Program history ---------- */
   function cpEx(e){var u={s:" sec",min:" min",yd:" yd",m:" m",cal:" cal"}[e.unit]||"", n=e.per?e.per.length:e.sets, t=e.per?(e.per[0]||{}).t:e.target, lv=e.per?(e.per[0]||{}).l:e.lv;
     return [e.n,n+" × "+(t||"?")+u+(e.side?" each":""),e.load==="weight"&&lv?lv+" lb":(e.load==="bodyweight"?"bodyweight":(e.load==="rpe"&&lv?"RPE "+lv:(e.load==="percent_1rm"&&lv?lv+"% 1RM":"")))]}
+  function profileWorkout(w,i){var m=/^Workout ([A-G]) · (.+)$/.exec(w.name); return {slot:m?m[1]:letter(i),name:m?m[2]:w.name}}
+  function profileTarget(pid,g,slot,iso){
+    var c=DB.CP.get(pid), p=WB.programs.find(function(p){return !p.archived&&p.status==="live"&&p.cp&&p.cp.pid===pid&&c.programs[p.cp.i]===g});
+    if(!p) return null;
+    var f=DB.CP.f, start=p.start||g.start, week=Math.floor((f.diff(start,iso)+(f.dow(start)+6)%7)/7), day=(f.dow(iso)+6)%7;
+    var target=null, nearest=Infinity;
+    p.weeks.forEach(function(ws,wk){ws.forEach(function(w,i){
+      if(profileWorkout(w,i).slot!==slot) return;
+      // A rotation letter can occur more than once; prefer its scheduled week, then its weekday.
+      var distance=2*Math.abs(wk-week)+(p.layout==="days"&&w.day!==day?1:0);
+      if(distance<nearest){nearest=distance; target={program_id:p.id,week:wk+1,slot:letter(i)}}
+    })});
+    return target;
+  }
   function cpWorkouts(p){var o={}, rot=[];
-    p.weeks[0].forEach(function(w,i){var L=letter(i), m=/^Workout ([A-G]) · (.+)$/.exec(w.name); if(m) L=m[1]; if(o[L]) return; rot.push(L); var list=[];
+    p.weeks[0].forEach(function(w,i){var entry=profileWorkout(w,i), L=entry.slot; if(o[L]) return; rot.push(L); var list=[];
       w.items.forEach(function(it){ if(it.t==="ex") list.push(cpEx(it)); else if(it.k!=="warmup"&&it.k!=="cooldown") it.c.forEach(function(c){var x=cpEx(c); x[1]=it.rounds+x[1].replace(/^\d+/,""); list.push(x)}) });
-      o[L]={name:m?m[2]:w.name,ex:list}});
+      o[L]={name:entry.name,ex:list}});
     return {workouts:o,rot:rot.length?rot:["A"]}}
   function syncCP(p){
     if(!DB.CP||p.type!=="person"||!p.cp&&(!p.assigned[0]||p.status!=="live"||p.archived)) return;
@@ -351,7 +365,7 @@
     var card=function(w,i){return i===S.fw?workoutHTML(w,i,dl(w)):compactHTML(w,i,dl(w))};
     if(S.view==="day"){
       if(S.dayIdx>=ws.length) S.dayIdx=Math.max(0,ws.length-1);
-      if(ws.length) h+='<div class="wb-daynav"><button class="btn sm" '+at("dayStep",-1)+(S.dayIdx===0?" disabled":"")+'>&#8249; Previous</button>'+ws.map(function(w,i){return '<button class="wb-wk'+(i===S.dayIdx?" on":"")+'" '+at("dayPick",i)+'>'+letter(i)+' · '+esc(w.name)+'</button>'}).join("")+'<button class="btn sm" '+at("dayStep",1)+(S.dayIdx===ws.length-1?" disabled":"")+'>Next &#8250;</button><span class="wb-help">Rest days are skipped.</span></div>';
+      if(ws.length) h+='<div class="wb-daynav"><button class="btn sm" '+at("dayStep",-1)+(S.dayIdx===0?" disabled":"")+'>&#8249; Previous</button>'+ws.map(function(w,i){return '<button class="wb-wk'+(i===S.dayIdx?" on":"")+'" '+at("dayPick",i)+' aria-pressed="'+(i===S.dayIdx)+'">'+letter(i)+' · '+esc(w.name)+'</button>'}).join("")+'<button class="btn sm" '+at("dayStep",1)+(S.dayIdx===ws.length-1?" disabled":"")+'>Next &#8250;</button><span class="wb-help">Rest days are skipped.</span></div>';
       h+='<div class="wb-grid one">'+(ws.length?workoutHTML(ws[S.dayIdx],S.dayIdx,dl(ws[S.dayIdx])):'<div class="wb-rest"><div><button class="btn" '+at("addW","")+'>+ Add workout</button></div></div>')+'</div>';
     } else {
       if(S.fw>=ws.length) S.fw=-1;
@@ -427,9 +441,21 @@
   function panel(name){M.openPanel(name); setTimeout(function(){var f=document.querySelector("#wbnname,#wbpaste,#wbpq,#wbmvid"); if(f) f.focus()},0)}
 
   /* ---------- actions (data-act="wb" data-id="name:arg") ---------- */
+  function openEditor(p,wk,index){
+    p.typeMsg=null; p.open=null; done=null; p.cur=wk; p.view=index==null?"week":"day"; p.dayIdx=index==null?0:index;
+    p.fw=index==null?(p.weeks[wk].length===1?0:-1):index;
+    M.go({page:"workouts",id:p.id});
+    if(index!=null){var nav=document.querySelector(".wb-daynav"); if(nav) nav.scrollIntoView({block:"start"})}
+  }
+  function openWorkout(id,week,slot){
+    var p=mustProg(id), wk=Number(week)-1, index=slotIdx(slot), w=p.weeks[wk]&&p.weeks[wk][index];
+    if(!w) throw new Error("That workout is not in this week of the program.");
+    openEditor(p,wk,index); return {program_id:p.id,week:wk+1,slot:letter(index),workout:w.name};
+  }
   var X={
     filter:function(t){L.type=t; M.render()},
-    open:function(id){var p=prog(id); if(!p) return; p.typeMsg=null; p.open=null; p.cur=0; p.view="week"; p.fw=p.weeks[0].length===1?0:-1; done=null; M.go({page:"workouts",id:id}); window.scrollTo(0,0)},
+    open:function(id){var p=prog(id); if(p) openEditor(p,0,null)},
+    openWorkout:function(arg){var a=arg.split("|"); try{openWorkout(a[0],a[1],a[2])}catch(e){M.toast(e.message)}},
     back:function(){var t=S?(S.archived?"archived":S.status):"live"; done=null; M.closePanel(); M.go({page:"workouts",tab:t})},
     newOpen:function(){N={start:"blank",name:"",weeks:4,type:"person",tpl:0}; panel("wbnew")},
     useTpl:function(i){var t=WB.templates[+i]; if(!t) return; N={start:"template",name:"",weeks:t.n||4,type:t.type||"person",tpl:+i}; panel("wbnew")},
@@ -741,6 +767,7 @@
   }
 
   M.wbOps={
+    profileTarget:profileTarget,openWorkout:openWorkout,
     capture:capture,
     find:function(q){return xFind(q)},
     ladder:function(q){var x=xFind(q); return x?{easier:(x.down||[]).map(function(id){return XBY[id]}).filter(Boolean),harder:(x.up||[]).map(function(id){return XBY[id]}).filter(Boolean),swaps:(x.subs||[]).map(function(id){return XBY[id]}).filter(Boolean)}:null},

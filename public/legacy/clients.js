@@ -30,7 +30,7 @@
   function avatar(p,c,cls){return c&&c.photo?'<span class="av '+cls+'" style="background-image:url('+c.photo+');background-size:cover;background-position:center;color:transparent">'+p.initials+'</span>':'<span class="av '+cls+'">'+p.initials+'</span>'}
 
   /* ================= Client Profile ================= */
-  function nextSession(){return S.filter(function(s){return s.kind==="session"&&s.status==="planned"})[0]||null}
+  function nextSession(){return CP.nextSession(S)}
   function coachesLine(){var by={}; C.booked.forEach(function(b){(by[b.coach]=by[b.coach]||[]).push(F.WD[b.dow])}); var k=Object.keys(by); return k.length?k.map(function(n){return firstName(n)+" on "+by[n].join(" and ")}).join(", "):(P().coach?"Coach "+firstName(P().coach):"")}
   function briefHTML(){
     var p=P(), ns=nextSession(), bits=[]; if(C.age) bits.push(C.age); if(p.since){var sm=/^(\w+) \d+(?:, (\d{4}))?$/.exec(p.since); bits.push("Client since "+(sm?sm[1]+" "+(sm[2]||TODAY.slice(0,4)):p.since))} var cl=coachesLine(); if(cl) bits.push(cl);
@@ -40,7 +40,7 @@
       h+='<div class="cp-next"><span><b>Next session</b> '+F.rel(ns.iso)+", "+F.tm(ns.time)+" with "+esc(firstName(ns.coach||""))+(ns.workout?" · Workout "+esc(ns.workout):"")+'</span>';
       if(mins!=null&&mins>0&&mins<=90) h+='<span class="chip mist">in '+mins+' min</span>';
       if(mins!=null&&mins<=0) h+='<span class="chip warn">Started '+(-mins)+' min ago</span>';
-      if(ns.workout) h+='<button type="button" class="link" data-act="lwopen" data-id="'+esc([p.id,ns.iso,ns.workout].join("|"))+'">See workout</button>';
+      if(ns.workout) h+='<button type="button" class="link" data-act="lwopen" data-id="'+esc([p.id,ns.iso,ns.workout].join("|"))+'">'+(M.live.has(p.id,ns.iso,ns.workout)?"View logged sets":"Start workout")+'</button>';
       h+='</div>';
     }
     return h+'</section>';
@@ -174,8 +174,12 @@
     h+='<div class="cp-rb">';
     if(!g) return h+'<div class="empty"><span>No program yet. Booked sessions show on the calendar without a workout.</span></div></div></section>';
     var ended=S.filter(function(s){return s.prog===g&&s.status!=="planned"}), doneN=ended.filter(function(s){return s.status==="done"}).length, tab=V.wk||(ns&&ns.prog===g?ns.workout:g.rot[0]), W=g.workouts||{};
-    h+='<div class="ch"><div><div class="t">'+esc(g.name)+'</div><div class="m">'+esc(g.focus)+'</div></div><div class="m">Week '+(Math.floor(F.diff(g.start,TODAY)/7)+1)+" since "+F.sd(g.start)+" · "+doneN+" of "+ended.length+' workouts done</div></div><div class="seg" role="tablist">'+g.rot.map(function(w){return '<button data-act="cpwk" data-id="'+w+'" aria-pressed="'+(tab===w)+'">'+w+(W[w]?" · "+esc(W[w].name):"")+'</button>'}).join("")+'</div>';
-    var fake={prog:g,workout:tab,status:"planned"}, real=S.filter(function(s){return s.prog===g&&s.workout===tab&&s.status==="planned"})[0]; h+=exList(real||fake);
+    var fake={prog:g,workout:tab,status:"planned"}, real=S.find(function(s){return s.prog===g&&s.workout===tab&&s.status==="planned"});
+    var target=M.wbOps.profileTarget(PID,g,tab,real?real.iso:TODAY);
+    h+='<div class="ch"><div><div class="t">'+esc(g.name)+'</div><div class="m">'+esc(g.focus)+'</div></div><div class="m">Week '+(Math.floor(F.diff(g.start,TODAY)/7)+1)+" since "+F.sd(g.start)+" · "+doneN+" of "+ended.length+' workouts done</div></div>';
+    h+='<div class="rbar"><div class="seg" role="group" aria-label="Program workout">'+g.rot.map(function(w){return '<button data-act="cpwk" data-id="'+esc(w)+'" aria-pressed="'+(tab===w)+'">'+esc(w)+(W[w]?" · "+esc(W[w].name):"")+'</button>'}).join("")+'</div>';
+    if(target) h+='<span class="sp"></span><button type="button" class="btn sm" data-act="wb" data-id="openWorkout:'+esc([target.program_id,target.week,target.slot].join("|"))+'">Open Workout Builder</button>';
+    h+='</div>'+exList(real||fake);
     /* history */
     var t0=C.programs[0].start, span=F.diff(t0,TODAY)*1.08, pct=function(iso){return Math.max(0,Math.min(100,F.diff(t0,iso)/span*100))};
     h+='<div class="k" style="margin-top:18px">Program history</div><div class="cp-tlw"><div class="cp-tl">'+C.programs.map(function(x,i){var a=pct(x.start), b=pct(x.end||TODAY); return '<button class="cp-seg'+(x===g?" now":"")+(V.prog===i?" on":"")+'" style="left:'+a+"%;width:"+Math.max(3,b-a)+'%" data-act="cpprog" data-id="'+i+'" title="'+esc(x.name)+'">'+esc(x.name)+'</button>'}).join("")+C.gaps.map(function(x){return '<span class="cp-gap" style="left:'+pct(x.start)+"%;width:"+Math.max(1,pct(x.end)-pct(x.start))+'%" title="'+esc(x.name)+'"></span>'}).join("")+'</div><div class="cp-ax">'+(function(){var o="", d=t0.slice(0,8)+"01", n=0; while(d<=TODAY&&n<40){ if(d>=t0) o+='<span style="left:'+pct(d)+'%">'+F.MON[+d.slice(5,7)-1]+'</span>'; var m=+d.slice(5,7), y=+d.slice(0,4); m++; if(m>12){m=1;y++} d=y+"-"+("0"+m).slice(-2)+"-01"; n++} return o})()+'</div></div>';

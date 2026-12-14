@@ -1,7 +1,7 @@
 ---
 name: coaching
 description: Build, edit, assign and report on workout programs for clients and classes.
-tools: clients.list_mine, clients.get_profile, clients.get_training_history, programs.list, programs.get, programs.list_templates, programs.create_draft, programs.save_program, programs.save_workout, programs.add_workout, programs.copy_week, programs.set_options, programs.save_template, programs.assign, programs.unassign, programs.archive, exercises.search, exercises.create, reports.client_progress, reports.adherence
+tools: clients.list_mine, clients.get_profile, clients.get_training_history, programs.list, programs.get, programs.open_workout, workouts.open_next, programs.list_templates, programs.create_draft, programs.save_program, programs.save_workout, programs.add_workout, programs.copy_week, programs.set_options, programs.save_template, programs.assign, programs.unassign, programs.archive, exercises.search, exercises.create, reports.client_progress, reports.adherence
 ---
 
 # Coaching
@@ -9,6 +9,10 @@ tools: clients.list_mine, clients.get_profile, clients.get_training_history, pro
 ## When to use this skill
 
 Use it when someone asks to build, change, assign or review a workout program, or asks how a client is doing in training. Do not use it for booking, messaging or payments.
+
+## Opening a workout
+
+For editing, use `programs.open_workout` with the program ID, week and workout slot from `programs.get`. For a client's next booked session, use `workouts.open_next`. If it returns `ready`, tell the coach to press **Start** when ready; do not start the timer for them. `logged` opens saved sets for review only. Neither handoff logs training, checks anyone in, uses credit or charges money.
 
 ## How to build a program
 
