@@ -118,7 +118,43 @@
     return h+'</div>';
   }
   /* ---------- the five rows ---------- */
-  function spark(pts,w,h){ if(pts.length<2) return ""; var vs=pts.map(function(p){return p[1]}), lo=Math.min.apply(null,vs), hi=Math.max.apply(null,vs), sp=hi-lo||1; return '<svg class="cp-spark" viewBox="0 0 '+w+" "+h+'" width="'+w+'" height="'+h+'" aria-hidden="true"><polyline fill="none" stroke="#0B5A78" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="'+pts.map(function(p,i){return (2+i*(w-4)/(pts.length-1)).toFixed(1)+","+(h-3-(p[1]-lo)/sp*(h-6)).toFixed(1)}).join(" ")+'"/></svg>'}
+  function monotonePath(xy){
+    var n=xy.length;
+    if(!n) return "";
+    var d="M"+xy[0].join(",");
+    if(n<3) return n===2?d+" L"+xy[1].join(","):d;
+
+    var width=[], slope=[], tangent=[], i;
+    for(i=0;i<n-1;i++){
+      width[i]=xy[i+1][0]-xy[i][0];
+      slope[i]=width[i]?(xy[i+1][1]-xy[i][1])/width[i]:0;
+    }
+    tangent[0]=slope[0]; tangent[n-1]=slope[n-2];
+    for(i=1;i<n-1;i++){
+      var left=slope[i-1], right=slope[i];
+      tangent[i]=left*right>0?(left+right)/2:0;
+    }
+    // The Fritsch–Carlson bound prevents overshoot even across very unequal date gaps.
+    for(i=0;i<n-1;i++){
+      if(!slope[i]) continue;
+      var norm=Math.hypot(tangent[i]/slope[i],tangent[i+1]/slope[i]);
+      if(norm>3){tangent[i]*=3/norm; tangent[i+1]*=3/norm}
+    }
+    for(i=0;i<n-1;i++){
+      var a=xy[i], b=xy[i+1], h=width[i]/3;
+      // Same-date measurements have a real vertical segment, not an invented date gap.
+      if(!h){d+=" L"+b.join(","); continue}
+      d+=" C"+[a[0]+h,a[1]+h*tangent[i]]+" "+[b[0]-h,b[1]-h*tangent[i+1]]+" "+b.join(",");
+    }
+    return d;
+  }
+  function spark(pts,w,h){
+    if(!pts.length) return "";
+    var vs=pts.map(function(p){return p[1]}), lo=Math.min.apply(null,vs), hi=Math.max.apply(null,vs);
+    var start=pts[0][0], days=F.diff(start,pts[pts.length-1][0]);
+    var xy=pts.map(function(p){return [days?2+F.diff(start,p[0])/days*(w-4):w/2,pts.length===1?h/2:h-3-(p[1]-lo)/(hi-lo||1)*(h-6)]});
+    return '<svg class="cp-spark" viewBox="0 0 '+w+" "+h+'" width="'+w+'" height="'+h+'" aria-hidden="true">'+(xy.length===1?'<circle cx="'+xy[0][0]+'" cy="'+xy[0][1]+'" r="2" fill="#0B5A78"/>':'<path d="'+monotonePath(xy)+'" fill="none" stroke="#0B5A78" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>')+'</svg>';
+  }
   function cur(){return CP.progOn(C,TODAY)}
   function charted(){var ord={Strength:0,Tests:1,Body:2,Activity:3,"Check-ins":4}; return C.results.filter(function(r){return !r.archived}).sort(function(a,b){return ord[a.kind]-ord[b.kind]})}
   function change(r){var a=r.pts[0], b=r.pts[r.pts.length-1], d=Math.round((b[1]-a[1])*10)/10, good=r.better==="steady"?"flat":((r.better==="up")===(d>0)?"good":(d===0?"flat":"bad")); return {d:d,cls:good,text:(d>0?"+":"")+d+(r.unit&&r.unit!=="%"?" "+r.unit:r.unit)+" since "+F.sd(a[0])}}
@@ -164,13 +200,67 @@
     var bands=C.programs.map(function(x){var a=Math.max(X(x.start),l), e=Math.min(X(x.end||TODAY),W-rt); if(e<=a) return ""; return '<rect x="'+a.toFixed(1)+'" y="'+t+'" width="'+(e-a).toFixed(1)+'" height="'+(H-t-b)+'" fill="'+(x===g?"#C5DFEA":"#EDF2F6")+'" opacity="'+(x===g?".55":".8")+'"/>'+(e-a>90?'<text x="'+(a+6).toFixed(1)+'" y="'+(t+14)+'" font-size="11" fill="#5B6F80">'+esc(x.name)+'</text>':"")}).join("");
     var ticks="", i; for(i=0;i<=3;i++){var v=lo+(hi-lo)*i/3; ticks+='<line x1="'+l+'" x2="'+(W-rt)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'" stroke="#DFE7EE"/><text x="'+(l-6)+'" y="'+(Y(v)+4).toFixed(1)+'" font-size="11" text-anchor="end" fill="#5B6F80">'+(Math.round(v*10)/10)+'</text>'}
     var months="", d=x0.slice(0,8)+"01", n=0; while(d<=TODAY&&n<30){ if(d>=x0) months+='<text x="'+X(d).toFixed(1)+'" y="'+(H-10)+'" font-size="11" fill="#5B6F80">'+F.MON[+d.slice(5,7)-1]+'</text>'; var m=+d.slice(5,7), y=+d.slice(0,4); m++; if(m>12){m=1;y++} d=y+"-"+("0"+m).slice(-2)+"-01"; n++}
-    var line=pts.map(function(p){return X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1)}).join(" ");
-    return '<svg class="cp-chart" viewBox="0 0 '+W+" "+H+'" role="img" aria-label="'+esc(r.label)+" from "+pts[0][1]+" to "+pts[pts.length-1][1]+" "+r.unit+'">'+bands+ticks+months+(pts.length>1?'<polygon fill="#0B5A78" opacity=".08" points="'+X(pts[0][0]).toFixed(1)+","+(H-b)+" "+line+" "+X(pts[pts.length-1][0]).toFixed(1)+","+(H-b)+'"/><polyline fill="none" stroke="#0B5A78" stroke-width="2" points="'+line+'"/>':"")+pts.map(function(p,ix){var lastp=ix===pts.length-1, g2=CP.progOn(C,p[0]); return '<circle cx="'+X(p[0]).toFixed(1)+'" cy="'+Y(p[1]).toFixed(1)+'" r="'+(lastp?5:4)+'" fill="#0B5A78" stroke="#fff" stroke-width="1.5"><title>'+p[1]+" "+r.unit+", "+F.sd(p[0])+(g2?", "+esc(g2.name):"")+'</title></circle>'+(ix===0||lastp?'<text x="'+X(p[0]).toFixed(1)+'" y="'+(Y(p[1])-9).toFixed(1)+'" font-size="12" font-weight="600" text-anchor="'+(lastp?"end":"start")+'" fill="#0D2B40">'+p[1]+'</text>':"")}).join("")+'</svg>';
+    var xy=pts.map(function(p){return [+X(p[0]).toFixed(1),+Y(p[1]).toFixed(1)]}), paths="";
+    if(xy.length>1){
+      var line=monotonePath(xy), baseline=H-b;
+      var area="M"+[xy[0][0],baseline]+" L"+line.slice(1)+" L"+[xy[xy.length-1][0],baseline]+" Z";
+      paths='<path fill="#0B5A78" opacity=".08" d="'+area+'"/><path fill="none" stroke="#0B5A78" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="'+line+'"/>';
+    }
+    var dots=pts.map(function(p,ix){
+      var lastp=ix===pts.length-1, g2=CP.progOn(C,p[0]), x=xy[ix][0], y=xy[ix][1];
+      var label=esc(p[1]+(r.unit?" "+r.unit:"")+", "+F.sd(p[0])+(g2?", "+g2.name:""));
+      return '<circle cx="'+x+'" cy="'+y+'" r="'+(lastp?5:4)+'" fill="#0B5A78" stroke="#fff" stroke-width="1.5" role="img" tabindex="'+(ix===0?0:-1)+'" aria-label="'+label+'"/>'+(ix===0||lastp?'<text x="'+x+'" y="'+(y-9).toFixed(1)+'" font-size="12" font-weight="600" text-anchor="'+(lastp?"end":"start")+'" fill="#0D2B40">'+p[1]+'</text>':"");
+    }).join("");
+    var guide='<line class="cp-chart-guide" y1="'+t+'" y2="'+(H-b)+'" stroke="#5B6F80" stroke-dasharray="3 3" visibility="hidden" pointer-events="none" aria-hidden="true"/>';
+    return '<div class="cp-chart-frame"><svg class="cp-chart" viewBox="0 0 '+W+" "+H+'" role="group" aria-label="'+esc(r.label+" from "+pts[0][1]+" to "+pts[pts.length-1][1]+" "+r.unit)+'. Use left and right arrow keys to explore results.">'+bands+ticks+months+paths+guide+dots+'</svg><span class="cp-chart-tip" aria-hidden="true" hidden></span></div>';
+  }
+  function bindResultChart(){
+    var svg=document.querySelector(".cp-chart");
+    if(!svg) return;
+    var dots=Array.from(svg.querySelectorAll("circle")), guide=svg.querySelector(".cp-chart-guide"), tip=svg.nextElementSibling, active=null;
+    function show(dot){
+      if(active===dot) return;
+      active=dot;
+      guide.setAttribute("visibility",dot?"visible":"hidden"); tip.hidden=!dot;
+      if(!dot) return;
+      var x=Number(dot.getAttribute("cx")), y=Number(dot.getAttribute("cy")), box=svg.viewBox.baseVal;
+      var xp=100*x/box.width, yp=100*y/box.height;
+      guide.setAttribute("x1",x); guide.setAttribute("x2",x);
+      tip.textContent=dot.getAttribute("aria-label");
+      tip.style.left=xp+"%"; tip.style.top=yp+"%";
+      tip.style.transform="translate("+(-xp)+"%, "+(yp<30?"8px":"calc(-100% - 8px)")+")";
+    }
+    function inspect(event){
+      if(event.target.tagName==="circle") return show(event.target);
+      var ctm=svg.getScreenCTM(); if(!ctm) return;
+      var at=new DOMPoint(event.clientX,event.clientY).matrixTransform(ctm.inverse());
+      show(dots.reduce(function(best,dot){
+        var dx=Math.abs(dot.cx.baseVal.value-at.x), bestDx=Math.abs(best.cx.baseVal.value-at.x);
+        return dx<bestDx||(dx===bestDx&&Math.abs(dot.cy.baseVal.value-at.y)<Math.abs(best.cy.baseVal.value-at.y))?dot:best;
+      }));
+    }
+    svg.onpointermove=svg.onpointerdown=inspect;
+    svg.onpointerleave=function(event){if(event.pointerType!=="touch") show(dots.includes(document.activeElement)?document.activeElement:null)};
+    var tabStop=dots[0];
+    svg.addEventListener("focusin",function(event){
+      if(!dots.includes(event.target)) return;
+      tabStop.setAttribute("tabindex","-1"); tabStop=event.target; tabStop.setAttribute("tabindex","0"); show(tabStop);
+    });
+    svg.addEventListener("focusout",function(event){if(!svg.contains(event.relatedTarget)) show(null)});
+    svg.onkeydown=function(event){
+      if(event.key==="Escape"){show(null); return}
+      if(event.key!=="ArrowLeft"&&event.key!=="ArrowRight") return;
+      var i=dots.indexOf(event.target); if(i<0) return;
+      event.preventDefault();
+      var next=dots[Math.max(0,Math.min(dots.length-1,i+(event.key==="ArrowRight"?1:-1)))];
+      next.focus({preventScroll:true}); show(next);
+    };
   }
   var HOW={workouts:"From "+"logged workouts",tests:"Recorded on test days",check_ins:"Recorded at check-ins",milton_asks:"Milton asks the client",files:"Read from uploaded files",phone:"From a phone or watch"};
   function figure(pose,tone){return '<svg viewBox="0 0 120 180" class="cp-fig" aria-hidden="true"><rect width="120" height="180" rx="10" fill="'+(tone?"#E5F2F7":"#EDF2F6")+'"/><circle cx="60" cy="38" r="16" fill="#8DBBD0"/><path d="'+(pose==="Side"?"M52 60h16l4 54-6 50h-10l-6-50z":"M36 62h48l-6 54 2 48H66l-6-40-6 40H40l2-48z")+'" fill="#8DBBD0"/></svg>'}
   function progressRow(){
-    var p=P(), R=charted(), f=R.filter(function(r){return r.pts.length>1})[0], sum=f?esc(f.label)+" "+f.pts[f.pts.length-1][1]+(f.unit?" "+f.unit:"")+", "+change(f).text:(R.length?"Results are set up, waiting on the first ones":"No results charted yet");
+    var p=P(), R=charted(), f=R.find(function(r){return r.pts.length>1})||R.find(function(r){return r.pts.length});
+    var sum=f?esc(f.label)+" "+f.pts[f.pts.length-1][1]+(f.unit?" "+esc(f.unit):"")+", "+(f.pts.length>1?esc(change(f).text):"first result "+F.sd(f.pts[0][0])):(R.length?"Results are set up, waiting on the first ones":"No results charted yet");
     var h='<section class="card cp-row">'+rowHead("progress","Progress",sum,f?spark(f.pts.slice(-12),72,28):""); if(!V.rows.progress) return h+'</section>';
     h+='<div class="cp-rb"><div class="cp-goals">'+(C.goals.client||C.goals.coach?'<div class="box"><div class="k">'+Pos()+' goal</div><div>'+(C.goals.client?"&ldquo;"+esc(C.goals.client)+"&rdquo;":'<span class="m">Not set</span>')+'</div></div><div class="box"><div class="k">Coach goal</div><div>'+(C.goals.coach?esc(C.goals.coach):'<span class="m">Not set</span>')+'</div></div><div class="m" style="grid-column:1/-1">Set by '+esc(firstName(C.goals.by||M.you().name))+(C.goals.on?" on "+F.sd(C.goals.on):"")+'. <button class="link" data-act="cpwm" data-id="goals">Edit</button></div>':'<div class="empty" style="grid-column:1/-1"><span>No goals yet.</span><button class="btn sm" data-act="cpwm" data-id="goals">Set goals</button></div>')+'</div>';
     h+='<div class="seg" style="margin-top:14px">'+[["results","Results"],["media","Photos and videos"],["files","Files"]].map(function(x){return '<button data-act="cpptab" data-id="'+x[0]+'" aria-pressed="'+(V.ptab===x[0])+'">'+x[1]+'</button>'}).join("")+'</div>';
@@ -275,7 +365,7 @@
   M.pages.clients={
     title:"Clients",
     render:function(r){ if(r.id&&M.person(r.id)){load(r.id); return profileHTML()} PID=null; V=null; return listHTML() },
-    after:function(){ if(V&&V.scrollTo){var e=$(V.scrollTo); V.scrollTo=null; if(e&&e.scrollIntoView) e.scrollIntoView({block:"start"})} if(V&&V.focusNote){V.focusNote=false; var t=$("cpNoteText"); if(t) t.focus()} },
+    after:function(){ bindResultChart(); if(V&&V.scrollTo){var e=$(V.scrollTo); V.scrollTo=null; if(e&&e.scrollIntoView) e.scrollIntoView({block:"start"})} if(V&&V.focusNote){V.focusNote=false; var t=$("cpNoteText"); if(t) t.focus()} },
     brief:function(r){
       if(r.id&&M.person(r.id)){load(r.id); var p=P(), rd=C.read;
         if(rd&&rd.state==="open") return {hd:"Milton's read: "+rd.lead,items:["<b>"+esc(rd.ask)+"</b>"],hint:"Ask Milton about this client",sugg:[rd.label,"Why?","Not now"]};

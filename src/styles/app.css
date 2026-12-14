@@ -986,7 +986,10 @@ i.h-n.f{background:#ED6D46}i.h-s.f{background:#8A6FD0}i.h-st.f{background:#13998
 .cp-goals{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .cp-rtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px}
 .cp-spark{display:block;max-width:100%}
-.cp-chart{width:100%;height:auto;display:block;margin:6px 0}
+.cp-chart-frame{position:relative;margin:6px 0}
+.cp-chart{width:100%;height:auto;display:block}
+.cp-chart circle:focus-visible{outline:2px solid var(--ocean);outline-offset:2px}
+.cp-chart-tip{position:absolute;pointer-events:none;width:max-content;max-width:100%;padding:4px 8px;border-radius:6px;background:var(--navy);color:var(--panel);font-size:14px;line-height:1.4}
 .cp-cmp{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;align-items:flex-start}
 .cp-cmp.three{justify-content:center}
 .cp-fig{width:120px;height:180px;display:block}
