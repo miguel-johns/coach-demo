@@ -1,6 +1,7 @@
 import { db, shell, refresh } from './store.js'
 import { setupState, SETUP_STEPS } from './setup.js'
 import { logGap } from './activity.js'
+import { mustCoach, mustProgram } from './coaching.js'
 
 /*
  * Write tools return { result, summary, show, undo }. Confirm tools return a
@@ -473,6 +474,22 @@ export const write = {
       show: { page: 'payments', tab: 'setup', id: d.id },
       undo: () => payOps().removePromo(d.id),
     }
+  },
+
+  'programs.open_workout'({ program_id, week, slot }) {
+    mustProgram(program_id)
+    return { result: shell().wbOps.openWorkout(program_id, week, slot) }
+  },
+
+  'workouts.open_next'({ client_id }) {
+    const p = person(client_id)
+    mustCoach(client_id)
+    const cp = db().CP
+    const next = cp.nextSession(cp.slots(cp.get(client_id)))
+    if (!next?.workout) throw new Error(`${p.first} has no workout assigned to the next booked session.`)
+    const status = shell().live.open(client_id, next.iso, next.workout)
+    if (!status) throw new Error('Could not open that session. Finish or close any running workout first.')
+    return { result: { client_id, date: next.iso, workout: next.workout, status } }
   },
 
   'ui.open'({ screen, contact_id, workflow_id, date }) {

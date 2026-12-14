@@ -168,7 +168,8 @@
     var nextOf={}; all.forEach(function(x){ if(x.prog===s.prog&&x.status==="planned"&&!nextOf[x.workout]) nextOf[x.workout]=x });
     return w.ex.map(function(e){var sw=c.swaps.filter(function(x){return x.workout===s.workout&&x.key===e[3]&&nextOf[s.workout]===s})[0]; if(sw) return [sw.to[0],sw.to[1],sw.to[2],null,{from:e[0],why:sw.why}]; return e});
   }
-  DB.CP={get:get,logFor:logFor,stat:stat,SW:SW,slots:slots,exercises:exercises,progOn:progOn,
+  function nextSession(slots){return slots.find(function(s){return s.kind==="session"&&s.status==="planned"})||null}
+  DB.CP={get:get,logFor:logFor,stat:stat,SW:SW,slots:slots,nextSession:nextSession,exercises:exercises,progOn:progOn,
     f:{sd:sd,wd:wd,rel:rel,longd:longd,tm:tm,add:add,dow:dow,diff:diff,num:num,WD:WD,MON:MON,MONL:MONL},
     clients:function(){return M.people().filter(function(p){return (p.coach||P[p.id]||p.wasClient)&&!(M.dupOf(p.id)&&M.dupOf(p.id).drop===p.id)})}};
 })();

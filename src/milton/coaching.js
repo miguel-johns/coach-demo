@@ -39,7 +39,7 @@ function mayCoach(pid) {
   const p = M().person(pid)
   return !!p && p.coach === me().name
 }
-function mustCoach(pid) {
+export function mustCoach(pid) {
   if (!mayCoach(pid)) {
     const p = M().person(pid)
     throw new Error(
@@ -52,7 +52,7 @@ function mayProgram(p) {
   const pid = p.type === 'person' ? p.assigned[0] || p.forPid : null
   return pid ? mayCoach(pid) : p.coach === me().name
 }
-function mustProgram(id) {
+export function mustProgram(id) {
   const p = ops().raw(id)
   if (!mayProgram(p)) throw new Error(`Refused: "${p.name}" belongs to ${p.coach}'s client. That needs an admin.`)
   return p

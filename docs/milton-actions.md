@@ -48,6 +48,8 @@ Navigation, filters, tabs, copy and close buttons are not listed.
 | Action | Tool |
 |---|---|
 | Book session | schedule.book_session |
+| Program detail: Open Workout Builder | `programs.open_workout` opens the selected week and workout in Day view without editing it. |
+| Next session: Start workout | `workouts.open_next` opens the scheduled workout at 0:00. **Start** is the coach-only confirmation on that screen; Milton cannot press it. Previously logged sets open read-only. No check-in, credits or charges. |
 | Check out | schedule.check_out |
 | Draft an update | inbox.draft_message |
 | Send update | inbox.send_message |

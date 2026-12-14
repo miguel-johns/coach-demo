@@ -420,6 +420,20 @@ export const TOOLS = [
     input: z.object({ step_id: z.string(), reason: z.string() }),
   },
   {
+    name: 'programs.open_workout',
+    tier: 'write',
+    label: 'Opened a workout in the builder',
+    description: 'Open an existing program to a specific week and workout slot in Day view. Navigation only: no edits, workout timer, credits or charges.',
+    input: z.object({ program_id: z.string().min(1), week: z.number().int().min(1).max(12), slot: z.enum(['A', 'B', 'C', 'D', 'E', 'F', 'G']) }),
+  },
+  {
+    name: 'workouts.open_next',
+    tier: 'write',
+    label: 'Opened the next scheduled workout',
+    description: 'Open the client’s next booked workout, as on their profile. Ready means the coach must press Start on the workout screen. Logged means read-only. Never starts a timer, logs a set, checks anyone in, uses credits or charges money.',
+    input: z.object({ client_id: contactId }),
+  },
+  {
     name: 'ui.open',
     tier: 'write',
     label: 'Opened a screen',
