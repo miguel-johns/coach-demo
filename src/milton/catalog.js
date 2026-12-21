@@ -38,6 +38,28 @@ export const SCREENS = [
 ]
 const screen = z.enum(SCREENS)
 
+/* The only names Milton may use for a screen. They match the page and tab titles in the app. */
+export const SCREEN_NAMES = {
+  home: 'Home',
+  schedule: 'Schedule',
+  inbox: 'Inbox',
+  crm: 'CRM',
+  'crm/pipeline': 'CRM, Pipeline tab',
+  'crm/workflows': 'CRM, Workflows tab',
+  clients: 'Clients',
+  studio: 'Studio',
+  workouts: 'Workout Builder',
+  services: 'Services & Packages',
+  payments: 'Payments',
+  'payments/subs': 'Payments, Subscriptions tab',
+  'payments/reports': 'Payments, Reports tab',
+  'payments/setup': 'Payments, Setup tab',
+  team: 'Team',
+  library: 'Library',
+  customize: 'Customize Milton',
+  settings: 'Settings',
+}
+
 export const TOOLS = [
   {
     name: 'contacts.search',
@@ -360,10 +382,12 @@ export const TOOLS = [
     tier: 'always',
     label: 'Could not do',
     description:
-      'Last resort. Before calling this, check the tools line of every skill in the system prompt; if any tool fits, load that skill and call the tool instead. Only when no tool anywhere fits: this logs the request and opens the screen where the owner can do it. Then say you cannot do it yet and name that screen. Memberships and subscriptions are on "payments/subs", programs on "workouts" (Workout Builder), exercises on "library".',
+      'The only way to tell the owner you cannot do something. Before calling this, check the tools line of every skill in the system prompt; if any tool fits, load that skill and call the tool instead. Only when no tool anywhere fits: this logs the request and opens the screen where the owner can do it. Then say you cannot do it yet and name the screen exactly as tell_owner says. Memberships and subscriptions are on "payments/subs", programs on "workouts", exercises on "library". If it returns logged: false, follow its error.',
     input: z.object({
       request: z.string().describe("The owner's request in their words"),
       screen: screen.describe('The screen where they can do it'),
+      skills_checked: z.array(z.string()).describe('The name of every skill in the system prompt, after reading each tools line'),
+      tools_ruled_out: z.array(z.string()).optional().describe('Tools that look like they fit but cannot do this request. Say why in reason.'),
       contact_id: contactId.optional(),
       reason: z.string().optional().describe('Why no tool fits, for the team. Not shown to the owner.'),
     }),
@@ -622,8 +646,15 @@ export const TOOLS = [
     tier: 'confirm',
     label: 'Asked to pause a membership',
     description:
-      'Pause a membership. No charges until it resumes; they keep what is already paid for. No text is sent. Pass the reason and note if the owner gave them; the card asks for anything missing.',
-    input: z.object({ contact_id: contactId, plan_id: z.string(), reason: z.string().optional(), note: z.string().optional() }),
+      'Pause a membership. No charges until it resumes; they keep what is already paid for. No text is sent. The pause starts today; for a set length pass days or end_date. Pass the reason and note if the owner gave them; the card asks for anything missing.',
+    input: z.object({
+      contact_id: contactId,
+      plan_id: z.string().describe('The plan_id from contacts.get plans'),
+      days: z.number().int().min(1).max(365).optional().describe('How long the pause lasts, in days. Two weeks is 14.'),
+      end_date: date.optional().describe('The day billing resumes. Use instead of days.'),
+      reason: z.string().optional(),
+      note: z.string().optional(),
+    }),
   },
   {
     name: 'payments.cancel_membership',

@@ -135,6 +135,7 @@ function StoppedNotice({ timedOut, actions, onRetry, onContinue }) {
 
 const textOf = (m) => m.parts.filter((p) => p.type === 'text').map((p) => p.text).join('')
 
+const REFUSAL = /\b(i can(no|')t|i(?: am|'m) (?:not able|unable)|i don'?t have a (?:tool|way)|(?:do|handle) (?:it|this|that) (?:by hand|manually))\b/i
 const SAID_YES = /^(yes|yeah|yep|yup|sure|ok(ay)?|confirm(ed)?|do it|go ahead|please do|sounds good)\b/i
 const SAID_NO = /^(no|nope|cancel|don'?t|stop|never ?mind|forget it)\b/i
 
@@ -277,6 +278,24 @@ export default function ChatPanel() {
     resentRef.current = turnIdRef.current
     regenerate()
   }, [status, error, timedOut, lastRole, regenerate])
+
+  /* Milton may only refuse through milton.cant_do. A refusal written without a logged cant_do gets one correction. */
+  const correctedRef = useRef('')
+  useEffect(() => {
+    if (status !== 'ready' || error || timedOut || lastRole !== 'assistant') return
+    if (correctedRef.current === turnIdRef.current) return
+    const last = messages[messages.length - 1]
+    const text = last.parts.filter((p) => p.type === 'text').map((p) => p.text).join(' ')
+    if (!REFUSAL.test(text)) return
+    const logged = thisTurn.some(
+      (p) => p.type?.startsWith('tool-') && fromWire(p.type.slice(5)) === 'milton.cant_do' && p.output?.logged === true,
+    )
+    if (logged) return
+    correctedRef.current = turnIdRef.current
+    sendMessage({
+      text: 'You said you cannot do that without calling milton.cant_do. Read the tools line of every skill, load the one with a tool that fits and do the request. Only if none fits, call milton.cant_do.',
+    })
+  }, [status, error, timedOut, lastRole, messages, thisTurn, sendMessage])
 
   /* Once Milton says it cannot do something, drop the screen chip that offers it. */
   useEffect(() => {

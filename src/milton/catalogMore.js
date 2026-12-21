@@ -15,8 +15,16 @@ export const MORE_TOOLS = [
     name: 'memberships.pause',
     tier: 'confirm',
     label: 'Paused a membership',
-    description: 'Pause a membership so it stops billing. Same as payments.pause_membership. The owner confirms on a card.',
-    input: z.object({ contact_id: contactId, plan_id: z.string().describe('The plan id from contacts.get'), reason: z.string().optional(), note: z.string().optional() }),
+    description:
+      'Pause any plan a contact has (membership, pack or subscription) so it stops billing. Same as payments.pause_membership. The pause starts today. For a set length ("two weeks") pass days, or pass end_date; the card shows the start and end. The owner confirms on a card.',
+    input: z.object({
+      contact_id: contactId,
+      plan_id: z.string().describe('The plan_id from contacts.get plans'),
+      days: z.number().int().min(1).max(365).optional().describe('How long the pause lasts, in days. Two weeks is 14.'),
+      end_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('The day billing resumes, YYYY-MM-DD. Use instead of days.'),
+      reason: z.string().optional(),
+      note: z.string().optional(),
+    }),
   },
   {
     name: 'memberships.resume',
