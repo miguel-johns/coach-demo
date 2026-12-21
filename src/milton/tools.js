@@ -3,6 +3,7 @@ import { db, shell, refresh } from './store.js'
 import { write, confirm, readExtra } from './actions.js'
 import { record, addPending, getPending, resolvePending } from './activity.js'
 import { coachRead, coachWrite, coachConfirm } from './coaching.js'
+import { moreRead, moreWrite, moreConfirm } from './actionsMore.js'
 
 /* Tool bodies. Each one reads the shared gym store and returns short JSON with ids. */
 
@@ -225,6 +226,7 @@ const run = {
 
   'payments.list_transactions'({ from, to, contact_id, status = 'all' }) {
     const M = shell()
+    M.txSync?.()
     const rows = (db().tx || [])
       .filter((t) => t.iso >= from && t.iso <= to && (!contact_id || t.pid === contact_id))
       .filter((t) =>
@@ -364,9 +366,9 @@ const run = {
   },
 }
 
-Object.assign(run, readExtra, coachRead)
-Object.assign(write, coachWrite)
-Object.assign(confirm, coachConfirm)
+Object.assign(run, readExtra, coachRead, moreRead)
+Object.assign(write, coachWrite, moreWrite)
+Object.assign(confirm, coachConfirm, moreConfirm)
 
 /* Runs a confirmed plan, records it in Activity and redraws the screens. */
 export function applyPending(id, asked, values = {}) {
@@ -400,7 +402,7 @@ export async function runTool(name, input, asked = '') {
           confirmation_id: id,
           shown_to_owner: out.needsConfirm.title,
           action_button: out.needsConfirm.action || 'Confirm',
-          note: 'This program is live, so a card is on screen. Nothing has changed yet. Tell the coach to tap the button.',
+          note: out.needsConfirm.note || 'This program is live, so a card is on screen. Nothing has changed yet. Tell the coach to tap the button.',
         }
       }
       if (out.summary) record({ asked, tool: name, summary: out.summary, undo: out.undo ? () => (out.undo(), refresh()) : null })

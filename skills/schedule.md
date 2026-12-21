@@ -1,7 +1,7 @@
 ---
 name: schedule
 description: Who is booked when, open times, booking, moving, canceling, check in and out, no shows, editing and removing sessions.
-tools: schedule.list_sessions, schedule.get_availability, contacts.search, contacts.get, schedule.book_session, schedule.reschedule, schedule.cancel_session, schedule.late_cancel, schedule.mark_no_show, schedule.check_in, schedule.check_out, schedule.update_session, schedule.remove_session, schedule.add_open_session, ui.open, milton.cant_do
+tools: schedule.list_sessions, schedule.get_availability, contacts.search, contacts.get, schedule.book_session, schedule.reschedule, schedule.cancel_session, schedule.late_cancel, schedule.mark_no_show, schedule.check_in, schedule.check_out, schedule.update_session, schedule.remove_session, schedule.add_open_session, ui.open, milton.cant_do, schedule.approve_request, schedule.decline_request
 ---
 # Schedule
 

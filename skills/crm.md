@@ -1,7 +1,7 @@
 ---
 name: crm
 description: Contacts, leads and the pipeline, duplicates, workflows and automations.
-tools: contacts.search, contacts.get, leads.list, leads.get, workflows.list, workflows.list_templates, contacts.create, contacts.update, contacts.update_details, households.save, households.add_member, households.remove_member, households.move_credits, contacts.add_note, contacts.import, workflows.create_draft, workflows.turn_on, ui.open
+tools: contacts.search, contacts.get, leads.list, leads.get, workflows.list, workflows.list_templates, contacts.create, contacts.update, contacts.update_details, households.save, households.add_member, households.remove_member, households.move_credits, contacts.add_note, contacts.import, workflows.create_draft, workflows.turn_on, ui.open, leads.update_stage, contacts.merge_duplicates, contacts.bulk_tag, workflows.update_draft, workflows.pause, workflows.archive, workflows.delete, funnels.list, funnels.get, funnels.create_draft, funnels.update_draft, funnels.publish, milton.cant_do
 ---
 # CRM
 

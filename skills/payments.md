@@ -1,7 +1,7 @@
 ---
 name: payments
 description: Payments, failed charges, refunds, revenue reports, payment links and money due.
-tools: payments.list_transactions, payments.list_failed, reports.revenue, contacts.search, contacts.get, payments.refund, ui.open
+tools: payments.list_transactions, payments.list_failed, reports.revenue, contacts.search, contacts.get, payments.refund, ui.open, payments.charge, payments.send_payment_link, pos.take_sale, memberships.pause, memberships.cancel, memberships.resume, promos.create, schedule.renew_package, schedule.take_payment, milton.cant_do
 ---
 # Payments
 

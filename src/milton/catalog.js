@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { COACHING_TOOLS } from './coachingCatalog.js'
+import { MORE_TOOLS } from './catalogMore.js'
 
 /*
  * The tool registry. Shared by the chat route (which shows the model each
@@ -333,6 +334,7 @@ export const TOOLS = [
     name: 'schedule.late_cancel',
     tier: 'confirm',
     label: 'Late canceled a session',
+    askLabel: 'Asked to late cancel a session',
     description: 'Cancel one booked session inside 24 hours. Uses a pack credit. The owner confirms on a card.',
     input: z.object({ contact_id: contactId, booking_id: bookingId }),
   },
@@ -640,7 +642,7 @@ export const TOOLS = [
   },
 ]
 
-TOOLS.push(...COACHING_TOOLS)
+TOOLS.push(...COACHING_TOOLS, ...MORE_TOOLS)
 
 export const TOOL_BY_NAME = Object.fromEntries(TOOLS.map((t) => [t.name, t]))
 
