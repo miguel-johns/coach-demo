@@ -29,6 +29,11 @@ function navigate(M, show) {
     M.acts.workflow?.(show.id)
     return
   }
+  if (show.page === 'crm' && show.tab === 'funnels' && show.id) {
+    M.go({ page: 'crm', tab: 'funnels' })
+    M.acts.funnel?.(show.id)
+    return
+  }
   if (show.page === 'crm' && show.id) {
     M.acts.record(show.id)
     return

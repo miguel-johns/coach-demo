@@ -1,7 +1,7 @@
 ---
 name: inbox
 description: Who is waiting on a reply, reading conversations, drafting and sending messages.
-tools: inbox.list_threads, inbox.get_thread, contacts.search, contacts.get, contacts.add_note, inbox.draft_message, inbox.send_message, ui.open
+tools: inbox.list_threads, inbox.get_thread, contacts.search, contacts.get, contacts.add_note, inbox.draft_message, inbox.send_message, ui.open, inbox.send_broadcast, documents.send, members.invite_to_app, milton.cant_do
 ---
 # Inbox
 

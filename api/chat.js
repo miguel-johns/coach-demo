@@ -16,7 +16,9 @@ export const maxDuration = 60
 const MODEL = process.env.MILTON_MODEL || 'openai/gpt-5-mini'
 const MAX_STEPS = 15
 const MAX_MESSAGES = 60
-const MAX_BODY_BYTES = 400_000
+const MAX_BODY_BYTES = 2_000_000
+/* Ends a stuck model call before the 60s function limit so the client always gets an error it can show. */
+const TURN_TIMEOUT_MS = 50_000
 
 /* Tool calls in the newest assistant turn, so the cap holds across client round trips. */
 function stepsThisTurn(messages) {
@@ -91,6 +93,30 @@ function buildTools(skills, role, note) {
   return tools
 }
 
+/* Old tool results (program drafts, thread bodies, transaction lists) grew every request until the
+   provider rejected it. Keep full results for the newest turns only; older ones keep ids and a summary. */
+const KEEP_FULL_TURNS = 2
+const MAX_OLD_RESULT_CHARS = 600
+function trimOldToolResults(messages) {
+  let assistantTurns = 0
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i]
+    if (m.role !== 'assistant' || !Array.isArray(m.parts)) continue
+    assistantTurns++
+    if (assistantTurns <= KEEP_FULL_TURNS) continue
+    m.parts = m.parts.map((p) => {
+      if (!(p.type?.startsWith('tool-') || p.type === 'dynamic-tool') || p.state !== 'output-available') return p
+      const text = JSON.stringify(p.output ?? null)
+      if (text.length <= MAX_OLD_RESULT_CHARS) return p
+      const o = p.output && typeof p.output === 'object' ? p.output : {}
+      const keep = Object.fromEntries(
+        Object.entries(o).filter(([k, v]) => /(^id$|_id$|summary|status|done|skill)/.test(k) && JSON.stringify(v).length < 200),
+      )
+      return { ...p, output: { ...keep, trimmed: 'Older result shortened. Call the tool again if you need the details.' } }
+    })
+  }
+}
+
 export async function POST(req) {
   const raw = await req.text()
   if (raw.length > MAX_BODY_BYTES) return new Response('Conversation is too long. Start a new one.', { status: 413 })
@@ -107,6 +133,7 @@ export async function POST(req) {
     Array.isArray(m.parts) ? { ...m, parts: m.parts.filter((p) => !unfinished(p)) } : m,
   )
   if (!messages.length) return new Response('No messages', { status: 400 })
+  trimOldToolResults(messages)
 
   const skills = loadSkills()
   const loaded = loadedSkills(messages)
@@ -136,6 +163,9 @@ export async function POST(req) {
         ),
       }
     },
+    /* Default reasoning on gpt-5-mini spent most of each step thinking; low keeps tool use reliable and is far faster. */
+    providerOptions: { openai: { reasoningEffort: 'low' } },
+    abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(TURN_TIMEOUT_MS)].filter(Boolean)),
     toolChoice: remaining > 0 ? 'auto' : 'none',
     stopWhen: isStepCount(Math.max(1, remaining)),
     onError: ({ error }) => console.error('[api/chat]', error?.message || error),

@@ -19,10 +19,18 @@ function ToolStep({ part }) {
   const wire = part.type.slice(5)
   const done = part.state === 'output-available'
   const failed = part.state === 'output-error' || (done && part.output?.error)
+  const tool = TOOL_BY_NAME[fromWire(wire)]
+  /* A confirm tool only put a card up; its past-tense label would claim it already happened. */
+  const pending = done && part.output?.confirmation_id ? getPending(part.output.confirmation_id) : null
+  const asking = pending && pending.state !== 'done'
   const label =
     wire === 'load_skill'
       ? `Read the ${part.input?.name || ''} notes`.replace('  ', ' ')
-      : TOOL_BY_NAME[fromWire(wire)]?.label || fromWire(wire)
+      : asking
+        ? pending.state === 'waiting'
+          ? tool?.askLabel || `Waiting for you to confirm: ${(tool?.label || fromWire(wire)).toLowerCase()}`
+          : `Not done: ${(tool?.label || fromWire(wire)).toLowerCase()}`
+        : tool?.label || fromWire(wire)
   return (
     <li className={`mstep${done ? ' done' : ''}${failed ? ' fail' : ''}`}>
       {label}
@@ -30,6 +38,8 @@ function ToolStep({ part }) {
     </li>
   )
 }
+
+const TURN_LIMIT_MS = 60_000
 
 const isToolPart = (p) => p.type.startsWith('tool-') || p.type === 'dynamic-tool'
 
@@ -107,7 +117,8 @@ export default function ChatPanel() {
   const revealedRef = useRef(false)
   const runningRef = useRef(0)
 
-  const { messages, sendMessage, addToolOutput, status, error, regenerate } = useChat({
+  const [timedOut, setTimedOut] = useState(false)
+  const { messages, sendMessage, addToolOutput, status, error, regenerate, stop } = useChat({
     transport,
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
     async onToolCall({ toolCall }) {
@@ -147,6 +158,30 @@ export default function ChatPanel() {
     const el = scrollRef.current
     if (el) el.scrollTop = el.scrollHeight
   }, [messages, status])
+
+  /* A request that never answers would leave "Milton is looking" up forever. Each step gets its own window. */
+  useEffect(() => {
+    if (!busy) return
+    setTimedOut(false)
+    const t = setTimeout(() => {
+      stop()
+      setTimedOut(true)
+    }, TURN_LIMIT_MS)
+    return () => clearTimeout(t)
+  }, [busy, messages.length, stop])
+
+  /* Once Milton says it cannot do something, drop the screen chip that offers it. */
+  useEffect(() => {
+    const said = messages
+      .flatMap((m) => (m.role === 'assistant' ? m.parts : []))
+      .filter((p) => p.type === 'tool-milton__cant_do' || (p.type?.startsWith('tool-') && fromWire(p.type.slice(5)) === 'milton.cant_do'))
+      .map((p) => String(p.input?.request || '').toLowerCase())
+    if (!said.length) return
+    document.querySelectorAll('#sugg button').forEach((b) => {
+      const words = b.textContent.toLowerCase().split(/\W+/).filter((w) => w.length > 3)
+      if (words.length && said.some((r) => words.every((w) => r.includes(w)))) b.remove()
+    })
+  }, [messages])
 
   const [voiceState, setVoiceState] = useState('off')
   const [voiceNote, setVoiceNote] = useState('')
@@ -287,10 +322,17 @@ export default function ChatPanel() {
               </button>
             </div>
           )}
-          {error && (
+          {(error || timedOut) && !busy && (
             <div className="mcard plain merr" role="alert">
-              Milton could not answer that.{' '}
-              <button type="button" className="mlink" onClick={() => regenerate()}>
+              {timedOut ? 'Milton took too long and stopped.' : 'Milton could not answer that.'}{' '}
+              <button
+                type="button"
+                className="mlink"
+                onClick={() => {
+                  setTimedOut(false)
+                  regenerate()
+                }}
+              >
                 Try again
               </button>
             </div>

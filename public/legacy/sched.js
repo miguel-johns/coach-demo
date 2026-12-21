@@ -103,7 +103,7 @@
           var isToday=iso===TODAY, done=iso<TODAY||(isToday&&toMin(row[0])<DB.NOW);
           var status=(row[3]&&row[3][id])||(done?"out":"booked");
           var a={id:"wk"+(n++),day:isToday?"Today":dayLabel(iso),today:isToday,time:row[0],title:s.title,where:s.where,status:status};
-          if(s.price){a.due=s.price; a.paid=status!=="noshow"} else a.free=true;
+          if(s.price){a.due=s.price; a.paid=status!=="noshow"; if(a.paid){a.paidIso=iso; a.paidTitle=s.title}} else a.free=true;
           if(status==="booked"||status==="in") p.appts.push(a);
           else p.visits.unshift([isToday?"Fri, Nov 20":a.day,a.time,a.title,OUT[status],a]);
         });

@@ -106,8 +106,14 @@
         T.unshift(row(TODAY,p.id,x[1],"",M.you().name,"Front desk",amt,0,0,0,0,meth));
         p.plans.forEach(function(pl){ if(pl.failed&&pl.name.toLowerCase()===String(x[1]).toLowerCase()){pl.failed=null; pl.next="2026-12-20"} });
       });
+      /* sessions the schedule shows as paid when the gym loads are part of the same ledger */
+      p.appts.concat(p.visits.map(function(v){return v[4]})).forEach(function(a){
+        if(!a||!a.paidIso||a._l) return; a._l=true;
+        T.unshift(row(a.paidIso,p.id,a.paidTitle||a.title,"","","Front desk",a.due,0,0,0,0,"Card"));
+      });
     });
   }
+  M.txSync=sync;
   function name(pid){var p=M.person(pid); return p?p.name:pid}
   function needList(){
     var o=[];
