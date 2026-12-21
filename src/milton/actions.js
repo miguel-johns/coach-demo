@@ -294,14 +294,34 @@ export const write = {
     const taken = p.appts.find((a) => shell().dayISO(a.day) === date && a.time === time && a.status !== 'canceled')
     if (taken) throw new Error(`${p.name} already has ${taken.title} at ${time} that day.`)
     const plansBefore = JSON.stringify(p.plans)
-    const a = shell().addBooking(p, s, date, time)
+    const book = () => {
+      const a = shell().addBooking(p, s, date, time)
+      return {
+        a,
+        out: {
+          result: { booking_id: a.id, contact_id, date, time, covered_by_plan: !!a.plan, due: a.due || 0 },
+          summary: `Booked ${p.name} for ${s.name}, ${a.day} at ${time}${a.due ? `. ${money(a.due)} is due` : ''}`,
+          show: { page: 'schedule', date, id: contact_id },
+          undo: () => {
+            remove(p.appts, a)
+            p.plans.splice(0, p.plans.length, ...JSON.parse(plansBefore))
+          },
+        },
+      }
+    }
+    const { a, out } = book()
+    if (a.plan || !a.due) return out
+    /* No credit covers it, so the booking creates money owed. The owner approves that on a card first. */
+    out.undo()
+    const due = money(a.due)
     return {
-      result: { booking_id: a.id, contact_id, date, time, covered_by_plan: !!a.plan, due: a.due || 0 },
-      summary: `Booked ${p.name} for ${s.name}, ${a.day} at ${time}`,
-      show: { page: 'schedule', date, id: contact_id },
-      undo: () => {
-        remove(p.appts, a)
-        p.plans.splice(0, p.plans.length, ...JSON.parse(plansBefore))
+      needsConfirm: {
+        title: `Book ${p.name} for ${s.name}?`,
+        lines: [`${a.day} at ${time}.`, `No credit covers this session, so ${due} will be due.`],
+        action: 'Book',
+        say: `${p.first} has no credit that covers ${s.name}, so booking ${a.day} at ${time} leaves ${due} due. Tap Book to book it anyway.`,
+        note: `Nothing is booked yet. ${due} would be due because no credit covers it. Tell the owner the amount and that they can tap Book. Do not say it is booked.`,
+        apply: () => book().out,
       },
     }
   },
@@ -487,8 +507,21 @@ export const write = {
   'workflows.archive'({ workflow_id }) {
     const w = workflow(workflow_id)
     const before = { status: w.status, _state: w._state }
-    const msg = shell().wfOps.archive(w)
-    return { result: { workflow_id, status: 'Archived' }, summary: msg, show: workflowShow(workflow_id), undo: () => Object.assign(w, before) }
+    const archive = () => {
+      const msg = shell().wfOps.archive(w)
+      return { result: { workflow_id, status: 'Archived' }, summary: msg, show: workflowShow(workflow_id), undo: () => Object.assign(w, before) }
+    }
+    if (w.status !== 'Live') return archive()
+    return {
+      needsConfirm: {
+        title: `Archive ${w.name}?`,
+        lines: ['It is live. Archiving stops it for everyone it is running for.'],
+        action: 'Archive',
+        say: `${w.name} is live, so archiving it stops it. Tap Archive to go ahead.`,
+        note: 'Nothing has changed yet. The workflow is live, so a card is on screen. Tell the owner to tap Archive. Do not say it is archived.',
+        apply: archive,
+      },
+    }
   },
 
   'payments.create_promo'({ code, name, type, value, live }) {

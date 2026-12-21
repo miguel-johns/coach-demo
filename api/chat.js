@@ -84,21 +84,14 @@ function withNote(body, note) {
   )
 }
 
-/* Read and always tools, plus every tool listed by a loaded skill, as wire names. */
+/* Every tool the role may use is visible from the first message, so none drops out later in a long chat.
+   Skills only carry the rules for using them. */
 function activeFor(skills, loaded, role) {
-  const unlocked = new Set(skills.filter((s) => loaded.includes(s.name)).flatMap((s) => s.tools))
   /* Saying "can't do" before any skill is loaded skips the tools lines where the real tool is listed. */
   const canRefuse = loaded.length > 0
   return [
     'load_skill',
-    ...TOOLS.filter(
-      (t) =>
-        allowed(role, t.name) &&
-        (t.name !== 'milton.cant_do' || canRefuse) &&
-        (t.tier === 'read' || t.tier === 'always' || unlocked.has(t.name)),
-    ).map((t) =>
-      toWire(t.name),
-    ),
+    ...TOOLS.filter((t) => allowed(role, t.name) && (t.name !== 'milton.cant_do' || canRefuse)).map((t) => toWire(t.name)),
   ]
 }
 
