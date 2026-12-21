@@ -58,9 +58,6 @@ function sendText(p, body) {
 }
 
 export const moreWrite = {
-  'memberships.resume'(input) {
-    return write['payments.resume_membership'](input)
-  },
   'promos.create'(input) {
     return write['payments.create_promo'](input)
   },
@@ -203,6 +200,9 @@ export const moreWrite = {
 export const moreConfirm = {
   'memberships.pause'(input) {
     return confirm['payments.pause_membership'](input)
+  },
+  'memberships.resume'(input) {
+    return confirm['payments.resume_membership'](input)
   },
   'memberships.cancel'(input) {
     return confirm['payments.cancel_membership'](input)
