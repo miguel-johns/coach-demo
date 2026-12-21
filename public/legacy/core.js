@@ -30,7 +30,12 @@ var M = (function(){
     }
     return p;
   };
-  M.people = function(){return DB.people.map(function(p){return M.person(p.id)})};
+  /* A Coach sees only the clients assigned to them; Managers and Admins see everyone. */
+  M.allPeople = function(){return DB.people.map(function(p){return M.person(p.id)})};
+  M.people = function(){var y=M.you&&M.you(), all=M.allPeople(); return y&&y.role==="Coach"?all.filter(function(p){return p.coach===y.name}):all};
+  /* Pages a role cannot open. The Team card's role profiles: Managers never get gym settings or the Team card. */
+  M.PAGE_BLOCKED={Coach:["crm","services","payments","settings","team","customize"],Manager:["settings","team","customize"]};
+  M.pageDenied = function(page){var y=M.you&&M.you(); return !!y&&(M.PAGE_BLOCKED[y.role]||[]).indexOf(page)>=0};
   M.household = function(p){var h=p.hhRef?M.person(p.hhRef).household:p.household; return h&&h.members?h:null};
   M.calc = function(p){
     if(!p.tx.length && !p.plans.length) return "Lead";
@@ -100,9 +105,11 @@ var M = (function(){
     $("ptabs").hidden=!tabs;
     var top=pg.top?pg.top(r):null;
     $("topBtn").innerHTML=top?'<button class="btn pri" data-act="'+top[0]+'" data-id="'+(top[2]||"")+'">'+top[1]+'</button>':"";
-    $("app").innerHTML=pg.render(r);
+    var denied=M.pageDenied(r.page);
+    if(denied){$("ptabs").hidden=true; $("topBtn").innerHTML=""}
+    $("app").innerHTML=denied?'<div class="stack"><section class="card"><div class="empty"><span><b>That needs an admin.</b><br>'+M.esc(pg.title)+' is not part of the '+M.esc(M.you().role)+' role. Ask an Admin at '+M.esc(DB.GYM.name)+'.</span></div></section></div>':pg.render(r);
     Object.keys(keep).forEach(function(id){var e=$(id); if(e){e.value=keep[id].v; if(keep[id].f) e.focus()}});
-    if(pg.after) pg.after(r);
+    if(pg.after&&!denied) pg.after(r);
     M.renderChat(); M.renderPanel(); M.renderCall();
   };
   M.renderChat = function(){
@@ -146,10 +153,20 @@ var M = (function(){
     var pg=M.pages[M.route.page]; if(pg&&pg.ask&&pg.ask(id)) return;
     M.say(id,"In the live app I would do that here and show you before anything sends or saves.");
   };
+  M.ROLE_MEMBER={Admin:"mj",Manager:"rc",Coach:"tl"};
+  M.acts.setrole = function(role){
+    var id=M.ROLE_MEMBER[role]; if(!id) return;
+    DB.TEAM.forEach(function(t){t.you=t.id===id});
+    $("umenu").hidden=true;
+    var y=M.you(); M.go(M.pageDenied(M.route.page)?{page:"home"}:M.route);
+    M.toast("Now using the prototype as "+y.name+", "+(role==="Admin"?"an Admin":"a "+role)+".");
+    try{window.dispatchEvent(new CustomEvent("milton:role",{detail:{role:role}}))}catch(e){}
+  };
   M.acts.record = function(id){M.go({page:"crm",tab:"contacts",id:id})};
   M.acts.usermenu = function(){
     var u=$("umenu"), y=M.you();
-    u.innerHTML='<div class="who"><b>'+y.name+'</b><div class="m">'+y.role+" at "+DB.GYM.name+'</div></div><button data-act="go" data-id="settings"><b>Settings</b><span class="m">Your profile, the gym, payments, calendar and messaging</span></button><button data-act="later" data-id="The Help Center"><b>Help Center</b></button><button data-act="later" data-id="Log out"><b>Log out</b></button>';
+    var roles=["Admin","Manager","Coach"].map(function(r){return '<button class="btn sm'+(y.role===r?" pri":"")+'" data-act="setrole" data-id="'+r+'" aria-pressed="'+(y.role===r)+'">'+r+'</button>'}).join("");
+    u.innerHTML='<div class="who"><b>'+y.name+'</b><div class="m">'+y.role+" at "+DB.GYM.name+'</div></div><div class="who" role="group" aria-label="Use the prototype as"><div class="m">Use the prototype as</div><div class="acts" style="margin-top:6px">'+roles+'</div></div><button data-act="go" data-id="settings"><b>Settings</b><span class="m">Your profile, the gym, payments, calendar and messaging</span></button><button data-act="later" data-id="The Help Center"><b>Help Center</b></button><button data-act="later" data-id="Log out"><b>Log out</b></button>';
     u.hidden=!u.hidden;
   };
   M.acts.copy = function(id){try{navigator.clipboard.writeText(id).then(function(){M.toast("Copied "+id)},function(){M.toast(id)})}catch(e){M.toast(id)}};

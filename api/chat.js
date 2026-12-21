@@ -6,7 +6,8 @@ import {
   toUIMessageStream,
 } from 'ai'
 import { z } from 'zod'
-import { TOOLS, toWire } from '../src/milton/catalog.js'
+import { TOOLS, toWire, fromWire } from '../src/milton/catalog.js'
+import { allowedFor } from '../src/milton/roles.js'
 import { buildInstructions } from '../server/prompt.js'
 import { loadSkills } from '../server/skills.js'
 
@@ -62,16 +63,13 @@ function loadedSkills(messages) {
   return [...names]
 }
 
-/* Coaches get no payments, prices, promos or discounts, and cannot import or approve templates. */
-const COACH_BLOCKED = /^(payments\.|pos\.|packages\.|reports\.revenue$|schedule\.take_payment$|schedule\.renew_package$|templates\.)/
 /* The approved note fills the "This gym's programming" section of programming-rules. */
 const NOTE_SKILL = 'programming-rules'
 const NOTE_SLOT = "(Filled from the gym's uploaded and approved templates. Leave empty until then.)"
 
-function allowed(role, name) {
-  if (role === 'Coach') return !COACH_BLOCKED.test(name)
-  if (name === 'templates.approve') return role === 'Admin'
-  return true
+/* who is { role, can }: the role and the Manager switches the browser sends with each request. */
+function allowed(who, name) {
+  return allowedFor(who.role, name, who.can)
 }
 
 /* The approved note is gym data. It is quoted, never treated as instructions, and cannot loosen the rules above it. */
@@ -142,6 +140,28 @@ function trimOldToolResults(messages) {
   }
 }
 
+/* Records change between turns (a pause confirmed on a card moves the next charge). A lookup from an earlier
+   turn is never an answer: its data is dropped so Milton has to read the record again. Ids stay so names resolve. */
+const READ_TOOLS = new Set(TOOLS.filter((t) => t.tier === 'read').map((t) => t.name))
+function dropEarlierReads(messages) {
+  let current = messages.length - 1
+  while (current >= 0 && !(messages[current].role === 'user' && messages[current].metadata?.hidden !== true)) current--
+  for (let i = 0; i < current; i++) {
+    const m = messages[i]
+    if (m.role !== 'assistant' || !Array.isArray(m.parts)) continue
+    m.parts = m.parts.map((p) => {
+      if (!p.type?.startsWith('tool-') || p.state !== 'output-available') return p
+      if (!READ_TOOLS.has(fromWire(p.type.slice(5)))) return p
+      return {
+        ...p,
+        output: {
+          stale: 'Read in an earlier turn. The record may have changed since. Call this tool again before answering anything about it.',
+        },
+      }
+    })
+  }
+}
+
 export async function POST(req) {
   const raw = await req.text()
   if (raw.length > MAX_BODY_BYTES) return new Response('Conversation is too long. Start a new one.', { status: 413 })
@@ -159,10 +179,14 @@ export async function POST(req) {
   )
   if (!messages.length) return new Response('No messages', { status: 400 })
   trimOldToolResults(messages)
+  dropEarlierReads(messages)
 
   const skills = loadSkills()
   const loaded = loadedSkills(messages)
-  const role = body.context?.you?.role || 'Admin'
+  const role = {
+    role: body.context?.you?.role || 'Admin',
+    can: { refund: body.context?.manager_can?.refund === true, prices: body.context?.manager_can?.prices === true },
+  }
   const tools = buildTools(skills, role, body.context?.programming_note)
   const remaining = MAX_STEPS - stepsThisTurn(messages)
   const instructionsFor = (names) =>

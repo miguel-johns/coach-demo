@@ -1,5 +1,6 @@
 import { TOOL_BY_NAME } from './catalog.js'
-import { db, shell, refresh } from './store.js'
+import { db, shell, refresh, managerSwitches } from './store.js'
+import { allowedFor, contactsNamed, NEEDS_ADMIN } from './roles.js'
 import { write, confirm, readExtra } from './actions.js'
 import { record, addPending, getPending, resolvePending } from './activity.js'
 import { coachRead, coachWrite, coachConfirm } from './coaching.js'
@@ -410,19 +411,51 @@ function workflowSteps(steps) {
   })
 }
 
+/* The server already hides tools a role cannot use; this checks every call again in the browser,
+   and holds a Coach to the clients assigned to them. */
+function roleDenies(name, input) {
+  const you = shell()?.you?.()
+  if (!you || you.role === 'Admin') return null
+  const refuse = (why) => ({ refused: NEEDS_ADMIN, why, say: NEEDS_ADMIN, note: `Say exactly "${NEEDS_ADMIN}" and stop. Do not try another tool to get around it.` })
+  if (!allowedFor(you.role, name, managerSwitches())) return refuse(`${name} is not part of the ${you.role} role.`)
+  if (you.role === 'Coach') {
+    const other = contactsNamed(input).find((id) => {
+      const p = db().people.find((x) => x.id === id)
+      return p && p.coach !== you.name
+    })
+    if (other) return refuse(`That contact is not one of ${you.name}'s clients.`)
+  }
+  return null
+}
+
 export async function runTool(name, input, asked = '', turnId = '') {
   const def = TOOL_BY_NAME[name]
   const body = run[name] || write[name] || confirm[name]
   if (!def || !body) return { error: `Unknown tool ${name}` }
   const parsed = def.input.safeParse(input ?? {})
   if (!parsed.success) return { error: `Invalid input: ${parsed.error.issues.map((i) => i.message).join('; ')}` }
+  const denied = roleDenies(name, parsed.data)
+  if (denied) return denied
   const onceKey = ONCE_PER_TURN[name] && turnId ? `${turnId}|${name}|${String(ONCE_PER_TURN[name](parsed.data) || '').trim().toLowerCase()}` : null
   if (onceKey && madeThisTurn.has(onceKey)) {
     return { ...madeThisTurn.get(onceKey), repeat: true, note: 'Already created in this request. Do not create it again; use this id.' }
   }
   const out = await runBody(name, def, body, parsed, asked)
   if (onceKey && out?.done) madeThisTurn.set(onceKey, out)
-  return out
+  return otherCoachesClient(name, parsed.data, out) || out
+}
+
+/* A Coach's search only sees their own clients. If the name belongs to another coach's client,
+   say it needs an admin instead of "I can't find anyone". */
+function otherCoachesClient(name, input, out) {
+  if (name !== 'contacts.search' || out?.count !== 0) return null
+  const M = shell()
+  const you = M?.you?.()
+  const q = (input?.query || '').trim().toLowerCase()
+  if (you?.role !== 'Coach' || !q || !M.allPeople) return null
+  const theirs = M.allPeople().some((p) => p.coach !== you.name && `${p.name} ${p.email} ${p.phone}`.toLowerCase().includes(q))
+  if (!theirs) return null
+  return { refused: NEEDS_ADMIN, why: `That contact is not one of ${you.name}'s clients.`, say: NEEDS_ADMIN, note: `Say exactly "${NEEDS_ADMIN}" and stop. Do not search again.` }
 }
 
 async function runBody(name, def, body, parsed, asked) {

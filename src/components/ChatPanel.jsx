@@ -141,6 +141,7 @@ function StoppedNotice({ timedOut, actions, onRetry, onContinue }) {
 const textOf = (m) => m.parts.filter((p) => p.type === 'text').map((p) => p.text).join('')
 
 const DONE_WORDING = /(^\s*(?:paused|resumed|canceled|cancelled|renewed|done)\b|\bi(?:'ve| have)? (?:paused|resumed|created|canceled|cancelled|renewed|set up|scheduled)\b|\b(?:is|has been) (?:now )?(?:paused|resumed|canceled|cancelled)\b)/im
+const DATA_QUESTION = /\b(charge|charged|bill|billing|payment|paid|pay|owe|owes|due|balance|refund|plan|membership|package|credits?|booking|booked|session|class|renew|renewal|paused?|next|status|when|how (?:much|many))\b/i
 const REFUSAL = /\b(i can(no|['’])t|i(?: am|['’]m) (?:not able|unable)|i don['’]?t have a (?:tool|way)|(?:is ?n['’]?t|is not|not) available (?:here|from here|in this)|(?:do|handle) (?:it|this|that) (?:by hand|manually))\b/i
 const SAID_YES = /^(yes|yeah|yep|yup|sure|ok(ay)?|confirm(ed)?|do it|go ahead|please do|sounds good)\b/i
 const SAID_NO = /^(no|nope|cancel|don'?t|stop|never ?mind|forget it)\b/i
@@ -341,6 +342,42 @@ export default function ChatPanel() {
       metadata: { hidden: true },
     })
   }, [status, error, timedOut, lastRole, messages, thisTurn, sendMessage])
+
+  /* A question about a person, plan, booking or payment must be answered from a fresh read in this turn,
+     never from earlier in the chat. An answer with no tool call gets one correction. */
+  const rereadRef = useRef('')
+  useEffect(() => {
+    if (status !== 'ready' || error || timedOut || lastRole !== 'assistant') return
+    if (rereadRef.current === turnIdRef.current) return
+    if (thisTurn.some((p) => p.type?.startsWith('tool-'))) return
+    const replied = thisTurn.filter((p) => p.type === 'text').map((p) => p.text).join(' ')
+    if (/needs an admin/i.test(replied)) return
+    const asked = [...messages].reverse().find((m) => m.role === 'user' && m.metadata?.hidden !== true)
+    const q = (asked?.parts || []).filter((p) => p.type === 'text').map((p) => p.text).join(' ')
+    if (!DATA_QUESTION.test(q)) return
+    rereadRef.current = turnIdRef.current
+    sendMessage({
+      text: 'You answered without reading the record in this turn. Earlier answers and tool results in this chat may be out of date. Call the tools to read it again now, then answer from what they return.',
+      metadata: { hidden: true },
+    })
+  }, [status, error, timedOut, lastRole, messages, thisTurn, sendMessage])
+
+  /* Milton sometimes writes the same line before and after a tool call ("That needs an admin."). Show it once. */
+  useEffect(() => {
+    if (status !== 'ready' || lastRole !== 'assistant') return
+    const last = messages[messages.length - 1]
+    const seen = new Set()
+    let dropped = false
+    const parts = last.parts.filter((p) => {
+      if (p.type !== 'text') return true
+      const key = p.text.trim()
+      if (!key) return true
+      if (seen.has(key)) return !(dropped = true)
+      seen.add(key)
+      return true
+    })
+    if (dropped) setMessages((all) => all.map((m) => (m.id === last.id ? { ...m, parts } : m)))
+  }, [status, lastRole, messages, setMessages])
 
   /* While a Confirm card waits, Milton must not describe the action as done. Done wording is replaced with a plain waiting line. */
   useEffect(() => {
