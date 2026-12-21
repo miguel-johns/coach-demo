@@ -10,15 +10,38 @@ import { TOOLS, toWire } from '../src/milton/catalog.js'
 import { buildInstructions } from '../server/prompt.js'
 import { loadSkills } from '../server/skills.js'
 
-export const maxDuration = 60
+export const maxDuration = 300
 
 // gpt-5-mini runs on the AI Gateway free tier. Set MILTON_MODEL=anthropic/claude-sonnet-5.5 once the team has credits.
 const MODEL = process.env.MILTON_MODEL || 'openai/gpt-5-mini'
 const MAX_STEPS = 15
 const MAX_MESSAGES = 60
 const MAX_BODY_BYTES = 2_000_000
-/* Ends a stuck model call before the 60s function limit so the client always gets an error it can show. */
-const TURN_TIMEOUT_MS = 50_000
+/* Counted from the last finished step, not the whole request, so a long turn that keeps making progress is not cut off.
+   Writing a multi-week program in one step is slow, so coaching gets a longer window, still under the 300s function limit. */
+const STEP_TIMEOUT_MS = 55_000
+const COACHING_STEP_TIMEOUT_MS = 280_000
+const COACHING_SKILL = 'coaching'
+
+function idleAbort(ms) {
+  const controller = new AbortController()
+  let limit = ms
+  let timer = null
+  const arm = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => controller.abort(new Error(`No step finished in ${limit / 1000}s`)), limit)
+  }
+  arm()
+  return {
+    signal: controller.signal,
+    arm,
+    setLimit(next) {
+      limit = next
+      arm()
+    },
+    clear: () => clearTimeout(timer),
+  }
+}
 
 /* Tool calls in the newest assistant turn, so the cap holds across client round trips. */
 function stepsThisTurn(messages) {
@@ -143,6 +166,8 @@ export async function POST(req) {
   const instructionsFor = (names) =>
     buildInstructions({ context: body.context, skills, loaded: names, canWrite: TOOLS.some((t) => t.tier !== 'read') })
 
+  const idle = idleAbort(loaded.includes(COACHING_SKILL) ? COACHING_STEP_TIMEOUT_MS : STEP_TIMEOUT_MS)
+
   const result = streamText({
     model: MODEL,
     instructions: instructionsFor(loaded),
@@ -154,6 +179,7 @@ export async function POST(req) {
       const loadedNow = loadedInSteps(steps)
       if (!loadedNow.length) return {}
       const names = [...new Set([...loaded, ...loadedNow])]
+      if (names.includes(COACHING_SKILL)) idle.setLimit(COACHING_STEP_TIMEOUT_MS)
       return {
         activeTools: activeFor(skills, names, role),
         instructions: instructionsFor(names),
@@ -165,10 +191,16 @@ export async function POST(req) {
     },
     /* Default reasoning on gpt-5-mini spent most of each step thinking; low keeps tool use reliable and is far faster. */
     providerOptions: { openai: { reasoningEffort: 'low' } },
-    abortSignal: AbortSignal.any([req.signal, AbortSignal.timeout(TURN_TIMEOUT_MS)].filter(Boolean)),
+    abortSignal: AbortSignal.any([req.signal, idle.signal].filter(Boolean)),
     toolChoice: remaining > 0 ? 'auto' : 'none',
     stopWhen: isStepCount(Math.max(1, remaining)),
-    onError: ({ error }) => console.error('[api/chat]', error?.message || error),
+    onStepFinish: () => idle.arm(),
+    onFinish: () => idle.clear(),
+    onAbort: () => idle.clear(),
+    onError: ({ error }) => {
+      idle.clear()
+      console.error('[api/chat]', error?.message || error)
+    },
   })
 
   return createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream }) })
