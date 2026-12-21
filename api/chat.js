@@ -17,9 +17,11 @@ const MODEL = process.env.MILTON_MODEL || 'openai/gpt-5-mini'
 const MAX_STEPS = 15
 const MAX_MESSAGES = 60
 const MAX_BODY_BYTES = 2_000_000
-/* Counted from the last finished step, not the whole request, so a long turn that keeps making progress is not cut off.
-   Writing a multi-week program in one step is slow, so coaching gets a longer window, still under the 300s function limit. */
-const STEP_TIMEOUT_MS = 55_000
+/* Counted from the last streamed chunk, so a turn that keeps making progress is never cut off, but a model call that
+   hangs with no output is aborted quickly; the client then resends the same request on its own. The slowest healthy
+   step seen was about 13s of silent reasoning. Writing a multi-week program is slow, so coaching gets a longer window,
+   still under the 300s function limit. */
+const STEP_TIMEOUT_MS = 25_000
 const COACHING_STEP_TIMEOUT_MS = 280_000
 const COACHING_SKILL = 'coaching'
 
@@ -85,9 +87,16 @@ function withNote(body, note) {
 /* Read and always tools, plus every tool listed by a loaded skill, as wire names. */
 function activeFor(skills, loaded, role) {
   const unlocked = new Set(skills.filter((s) => loaded.includes(s.name)).flatMap((s) => s.tools))
+  /* Saying "can't do" before any skill is loaded skips the tools lines where the real tool is listed. */
+  const canRefuse = loaded.length > 0
   return [
     'load_skill',
-    ...TOOLS.filter((t) => allowed(role, t.name) && (t.tier === 'read' || t.tier === 'always' || unlocked.has(t.name))).map((t) =>
+    ...TOOLS.filter(
+      (t) =>
+        allowed(role, t.name) &&
+        (t.name !== 'milton.cant_do' || canRefuse) &&
+        (t.tier === 'read' || t.tier === 'always' || unlocked.has(t.name)),
+    ).map((t) =>
       toWire(t.name),
     ),
   ]
@@ -195,6 +204,7 @@ export async function POST(req) {
     toolChoice: remaining > 0 ? 'auto' : 'none',
     stopWhen: isStepCount(Math.max(1, remaining)),
     onStepFinish: () => idle.arm(),
+    onChunk: () => idle.arm(),
     onFinish: () => idle.clear(),
     onAbort: () => idle.clear(),
     onError: ({ error }) => {

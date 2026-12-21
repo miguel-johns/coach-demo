@@ -28,6 +28,9 @@ export const SCREENS = [
   'workouts',
   'services',
   'payments',
+  'payments/subs',
+  'payments/reports',
+  'payments/setup',
   'team',
   'library',
   'customize',
@@ -357,7 +360,7 @@ export const TOOLS = [
     tier: 'always',
     label: 'Could not do',
     description:
-      'Call this whenever the owner asks for something no tool can do. It logs the request and tries to open the screen where the owner can do it themselves. Then say you cannot do it yet and name that screen. Programs are on "workouts" (Workout Builder), exercises on "library".',
+      'Last resort. Before calling this, check the tools line of every skill in the system prompt; if any tool fits, load that skill and call the tool instead. Only when no tool anywhere fits: this logs the request and opens the screen where the owner can do it. Then say you cannot do it yet and name that screen. Memberships and subscriptions are on "payments/subs", programs on "workouts" (Workout Builder), exercises on "library".',
     input: z.object({
       request: z.string().describe("The owner's request in their words"),
       screen: screen.describe('The screen where they can do it'),
