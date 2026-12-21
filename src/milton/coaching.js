@@ -114,15 +114,15 @@ export const coachRead = {
     return {
       client_id,
       name: p.name,
-      programs: c.programs.map((g) => ({
+      programs: (c.programs || []).map((g) => ({
         name: g.name,
         start: g.start,
         end: g.end,
         focus: g.focus,
         why_changed: g.why || null,
-        workouts: Object.entries(g.workouts || {}).map(([k, w]) => ({ workout: k, name: w.name, exercises: w.ex.map((e) => `${e[0]} ${e[1]}${e[2] ? ' @ ' + e[2] : ''}`) })),
+        workouts: Object.entries(g.workouts || {}).map(([k, w]) => ({ workout: k, name: w.name, exercises: (w.ex || []).map((e) => `${e[0]} ${e[1]}${e[2] ? ' @ ' + e[2] : ''}`) })),
       })),
-      results: (c.results || []).map((r) => ({ measure: r.label, detail: r.sub, unit: r.unit, better: r.better, points: r.pts.map(([d, v]) => ({ on: d, value: v })) })),
+      results: (c.results || []).map((r) => ({ measure: r.label, detail: r.sub, unit: r.unit, better: r.better, points: (r.pts || []).map(([d, v]) => ({ on: d, value: v })) })),
       last_4_weeks: recent.map((s) => ({ on: s.iso, workout: s.wname || s.workout || null, status: s.status, reason: s.reason || null })),
     }
   },

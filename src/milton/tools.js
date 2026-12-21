@@ -304,7 +304,7 @@ const run = {
           starts: w.starts,
           people: w.people,
           runs: w.runs,
-          steps: w.steps.map(([kind, detail]) => ({ kind, detail })),
+          steps: workflowSteps(w.steps),
         })),
     }
   },
@@ -396,6 +396,17 @@ const ONCE_PER_TURN = {
 }
 const madeThisTurn = new Map()
 
+/* Seed workflows store steps as [kind, detail]; ones saved by the builder store {t, name, yes, no}. */
+function workflowSteps(steps) {
+  return (Array.isArray(steps) ? steps : []).map((s) => {
+    if (Array.isArray(s)) return { kind: s[0], detail: s[1] }
+    const step = { kind: s?.t, detail: s?.name || s?.body || '' }
+    if (Array.isArray(s?.yes)) step.if_yes = workflowSteps(s.yes)
+    if (Array.isArray(s?.no)) step.if_no = workflowSteps(s.no)
+    return step
+  })
+}
+
 export async function runTool(name, input, asked = '', turnId = '') {
   const def = TOOL_BY_NAME[name]
   const body = run[name] || write[name] || confirm[name]
@@ -447,6 +458,15 @@ async function runBody(name, def, body, parsed, asked) {
     }
     return await body(parsed.data, asked)
   } catch (e) {
-    return { error: e.message }
+    /* Tool bodies throw plain Error with an owner-readable reason. Anything else is a bug and its message is not for the chat. */
+    if (e instanceof TypeError || e instanceof ReferenceError || e instanceof RangeError || e instanceof SyntaxError) {
+      console.error(`[milton] ${name} crashed`, e)
+      return {
+        error: `${def.label || name} hit a problem on our side and nothing was changed.`,
+        crashed: true,
+        note: 'Do not retry this tool and do not call milton.cant_do. Tell the owner it did not work this time and name the screen where they can do it by hand.',
+      }
+    }
+    return { error: e?.message || String(e) }
   }
 }

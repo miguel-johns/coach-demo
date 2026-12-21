@@ -267,6 +267,17 @@ export default function ChatPanel() {
     return () => clearTimeout(t)
   }, [busy, progress, coaching, stop])
 
+  /* The server aborts a model call that streams nothing. Nothing has run yet when the very first call of a turn hangs,
+     so resend it once rather than leaving the question unanswered. */
+  const resentRef = useRef('')
+  const lastRole = messages[messages.length - 1]?.role
+  useEffect(() => {
+    if (status !== 'ready' || error || timedOut || lastRole !== 'user') return
+    if (resentRef.current === turnIdRef.current) return
+    resentRef.current = turnIdRef.current
+    regenerate()
+  }, [status, error, timedOut, lastRole, regenerate])
+
   /* Once Milton says it cannot do something, drop the screen chip that offers it. */
   useEffect(() => {
     const said = messages

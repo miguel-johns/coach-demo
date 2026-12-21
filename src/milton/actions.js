@@ -39,8 +39,15 @@ const posOps = () => shell().posOps
 const docOps = () => shell().docOps
 const memberShow = (id) => ({ page: 'payments', tab: 'subs', id })
 
+/* Milton often passes the plan's name ("Open Gym Unlimited") instead of its id ("og"). */
+function planIdFor(p, planId) {
+  const want = String(planId || '').trim().toLowerCase()
+  const hit = (p.plans || []).find((x) => x.id.toLowerCase() === want || x.name.toLowerCase() === want)
+  return hit ? hit.id : planId
+}
+
 function membership(contactId, planId) {
-  person(contactId)
+  planId = planIdFor(person(contactId), planId)
   const key = `${contactId}:${planId}`
   const s = payOps().findSub(key)
   if (!s.pl) throw new Error(`${s.p.name} has no plan ${planId}. Use contacts.get to see their plans.`)
@@ -730,7 +737,7 @@ export const confirm = {
 
   'schedule.renew_package'({ contact_id, plan_id, method }) {
     const p = person(contact_id)
-    const pl = p.plans.find((x) => x.id === plan_id)
+    const pl = p.plans.find((x) => x.id === planIdFor(p, plan_id))
     if (!pl) throw new Error(`${p.name} has no plan ${plan_id}. Use contacts.get to see their plans.`)
     if (!posOps().renewItem(pl)) throw new Error(`${pl.name} is no longer for sale, so it cannot be renewed.`)
     const o = { cust: p.id, renew: pl }
@@ -903,14 +910,17 @@ export const readExtra = {
   /* Logs a request no tool can do and opens the screen where the owner can do it. */
   'milton.cant_do'({ request, screen, contact_id, reason }, asked) {
     const text = (asked || '').trim() || request
-    const page = shell().pages?.[(screen || '').split('/')[0]]
-    let title = page?.title || screen
+    const [pageId, tabId] = (screen || '').split('/')
+    const page = shell().pages?.[pageId]
+    const tabName = tabId && (page?.tabs?.() || []).find((t) => t[0] === tabId)?.[1]
+    /* Open where the action lives. Only a CRM request opens the person's contact record. */
+    const showRecord = contact_id && (!screen || pageId === 'crm' && !tabId)
+    let title = tabName ? `${page.title}, ${tabName} tab,` : page?.title || screen
     let opened = null
     try {
-      write['ui.open']({ screen, contact_id })
+      write['ui.open'](showRecord ? { contact_id } : { screen })
       opened = screen
-      /* With a contact, ui.open shows that person's record instead of the named screen, so name what is showing. */
-      if (contact_id) title = `${person(contact_id).name}'s contact record in CRM`
+      if (showRecord) title = `${person(contact_id).name}'s contact record in CRM`
     } catch {
       opened = null
     }
