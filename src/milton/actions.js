@@ -2,6 +2,7 @@ import { db, shell, refresh } from './store.js'
 import { setupState, SETUP_STEPS } from './setup.js'
 import { logGap } from './activity.js'
 import { mustCoach, mustProgram } from './coaching.js'
+import { SCREEN_NAMES, TOOL_BY_NAME } from './catalog.js'
 
 /*
  * Write tools return { result, summary, show, undo }. Confirm tools return a
@@ -42,8 +43,47 @@ const memberShow = (id) => ({ page: 'payments', tab: 'subs', id })
 /* Milton often passes the plan's name ("Open Gym Unlimited") instead of its id ("og"). */
 function planIdFor(p, planId) {
   const want = String(planId || '').trim().toLowerCase()
-  const hit = (p.plans || []).find((x) => x.id.toLowerCase() === want || x.name.toLowerCase() === want)
-  return hit ? hit.id : planId
+  const plans = p.plans || []
+  const hit = plans.find((x) => x.id.toLowerCase() === want || x.name.toLowerCase() === want)
+  if (hit) return hit.id
+  /* A shortened name ("Semi-Private") still finds the plan when only one plan matches it. */
+  const partial = want ? plans.filter((x) => x.name.toLowerCase().includes(want)) : []
+  return partial.length === 1 ? partial[0].id : planId
+}
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/
+function longDay(iso) {
+  const [y, m, d] = iso.split('-').map(Number)
+  const dow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(Date.UTC(y, m - 1, d)).getUTCDay()]
+  return `${dow}, ${shell().fd(iso)}`
+}
+
+/* Tool verbs specific enough that a request using one means that tool fits. */
+const FIT_VERBS = {
+  pause: ['pause', 'freeze', 'hold'],
+  resume: ['resume', 'unpause', 'unfreeze', 'restart'],
+  cancel: ['cancel'],
+  renew: ['renew'],
+  refund: ['refund'],
+  archive: ['archive'],
+  merge: ['merge'],
+  publish: ['publish'],
+  import: ['import'],
+  invite: ['invite'],
+  reschedule: ['reschedule', 'move'],
+  tag: ['tag'],
+  untag: ['untag'],
+  duplicate: ['duplicate', 'copy'],
+  charge: ['charge'],
+}
+
+function fittingTools(request) {
+  const words = new Set(String(request || '').toLowerCase().split(/[^a-z]+/).map((w) => w.replace(/(ing|ed|es|s)$/, '')))
+  return Object.keys(TOOL_BY_NAME).filter((name) => {
+    if (name === 'milton.cant_do') return false
+    const verb = name.split('.')[1]?.split('_')[0]
+    return (FIT_VERBS[verb] || []).some((w) => words.has(w) || words.has(w.replace(/e$/, '')))
+  })
 }
 
 function membership(contactId, planId) {
@@ -453,9 +493,12 @@ export const write = {
 
   'payments.resume_membership'({ contact_id, plan_id }) {
     const { p, pl, key } = membership(contact_id, plan_id)
-    const before = { state: pl.state, reason: pl.reason, next: pl.next }
+    if (pl.state !== 'Paused') throw new Error(`${pl.name} is not paused, it is ${String(pl.state || 'active').toLowerCase()}.`)
+    const before = { state: pl.state, reason: pl.reason, next: pl.next, pauseStart: pl.pauseStart, pauseUntil: pl.pauseUntil }
     const len = p.thread.length
     const msg = payOps().resume(key)
+    pl.pauseStart = null
+    pl.pauseUntil = null
     return {
       result: { contact_id, plan_id, state: 'Active', next_charge: pl.next },
       summary: msg,
@@ -804,20 +847,36 @@ export const confirm = {
     }
   },
 
-  'payments.pause_membership'({ contact_id, plan_id, reason, note }) {
+  'payments.pause_membership'({ contact_id, plan_id, reason, note, end_date, days }) {
     const { p, pl, key } = membership(contact_id, plan_id)
     if (pl.state === 'Paused') throw new Error(`${pl.name} is already paused.`)
+    const start = db().TODAY
+    let until = null
+    if (end_date) {
+      if (!ISO.test(end_date)) throw new Error('end_date must be YYYY-MM-DD.')
+      if (end_date <= start) throw new Error(`end_date must be after today (${start}).`)
+      until = end_date
+    } else if (days) {
+      if (!Number.isInteger(days) || days < 1 || days > 365) throw new Error('days must be a whole number from 1 to 365.')
+      until = shell().addDays(start, days)
+    }
+    const dates = until
+      ? [`Starts: ${longDay(start)}`, `Ends: ${longDay(until)}. Billing resumes then.`]
+      : [`Starts: ${longDay(start)}`, 'No end date. It stays paused until someone resumes it.']
     return {
       title: `Pause ${p.first}'s ${pl.kind.toLowerCase()}?`,
-      lines: [`${pl.name}, ${money(Number(pl.amt))}`, `No charges while it is paused. ${p.first} keeps what is already paid for. A note goes on their record; no text is sent.`],
+      lines: [`${pl.name}, ${money(Number(pl.amt))}`, ...dates, `No charges while it is paused. ${p.first} keeps what is already paid for. A note goes on their record; no text is sent.`],
       fields: reasonFields('Pause', reason, note),
       action: 'Pause it',
       apply(v) {
-        const before = { state: pl.state, reason: pl.reason, note: pl.note, failed: pl.failed }
+        const before = { state: pl.state, reason: pl.reason, note: pl.note, failed: pl.failed, next: pl.next, pauseStart: pl.pauseStart, pauseUntil: pl.pauseUntil }
         const len = p.thread.length
         const msg = payOps().pause(key, v.reason, (v.note || '').trim())
+        pl.pauseStart = start
+        pl.pauseUntil = until
+        if (until) pl.next = until
         return {
-          result: { contact_id, plan_id, state: 'Paused', reason: v.reason },
+          result: { contact_id, plan_id: pl.id, state: 'Paused', reason: v.reason, starts: start, ends: until },
           summary: msg,
           show: memberShow(contact_id),
           undo: () => {
@@ -908,14 +967,28 @@ export const readExtra = {
   },
 
   /* Logs a request no tool can do and opens the screen where the owner can do it. */
-  'milton.cant_do'({ request, screen, contact_id, reason }, asked) {
+  'milton.cant_do'({ request, screen, contact_id, reason, skills_checked, tools_ruled_out }, asked) {
     const text = (asked || '').trim() || request
+    if (!Array.isArray(skills_checked) || skills_checked.length === 0) {
+      return {
+        logged: false,
+        error: 'Not logged. First read the tools line of every skill in the system prompt, then call milton.cant_do again with skills_checked set to all of their names.',
+      }
+    }
+    const ruledOut = new Set(tools_ruled_out || [])
+    const fits = fittingTools(`${request} ${text}`).filter((t) => !ruledOut.has(t))
+    if (fits.length) {
+      return {
+        logged: false,
+        error: `Not logged. These tools fit this request: ${fits.join(', ')}. Load the skill whose tools line lists one and call it. Only if none of them can do it, call milton.cant_do again with each of them in tools_ruled_out and the reason.`,
+      }
+    }
     const [pageId, tabId] = (screen || '').split('/')
     const page = shell().pages?.[pageId]
     const tabName = tabId && (page?.tabs?.() || []).find((t) => t[0] === tabId)?.[1]
     /* Open where the action lives. Only a CRM request opens the person's contact record. */
     const showRecord = contact_id && (!screen || pageId === 'crm' && !tabId)
-    let title = tabName ? `${page.title}, ${tabName} tab,` : page?.title || screen
+    let title = SCREEN_NAMES[screen] || (tabName ? `${page.title}, ${tabName} tab,` : page?.title || screen)
     let opened = null
     try {
       write['ui.open'](showRecord ? { contact_id } : { screen })

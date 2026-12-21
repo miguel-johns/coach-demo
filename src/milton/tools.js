@@ -90,8 +90,11 @@ const run = {
       card_on_file: p.card || null,
       household: hh ? { name: hh.name, members: hh.members.map((m) => ({ contact_id: m.id, name: m.n, pays: !!m.pays })) } : null,
       plans: p.plans.map((pl) => ({
+        plan_id: pl.id,
         name: pl.name,
         kind: pl.kind,
+        state: pl.state || 'Active',
+        ...(pl.state === 'Paused' ? { paused_since: pl.pauseStart || null, paused_until: pl.pauseUntil || null } : {}),
         price: pl.price,
         next_charge: pl.next || null,
         credits: pl.unlimited ? 'Unlimited' : { left_to_book: pl.open, booked: pl.booked, used: pl.used },

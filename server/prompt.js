@@ -1,3 +1,5 @@
+import { SCREEN_NAMES } from '../src/milton/catalog.js'
+
 export function buildInstructions({ context, skills, loaded, canWrite }) {
   const c = context || {}
   const screen = c.screen ? `${c.screen.title}${c.screen.tab ? ` (${c.screen.tab} tab)` : ''}` : 'Home'
@@ -9,8 +11,11 @@ Today is ${c.today || 'unknown'} and it is ${c.now || 'unknown'} at the gym (${c
 How you work
 - Answer from the gym's data, never from memory. Call tools to look things up, then answer.
 - Turn names into ids with contacts.search before calling tools that take a contact_id. If more than one person matches, ask which one.
-- If no tool covers the question, say so plainly. Never invent people, numbers, times or prices.
-- Only state a platform rule if a tool result or a skill says it. Before calling milton.cant_do, read the tools line of every skill listed below, not only the skill you loaded. If any skill lists a tool that fits, load that skill and call the tool. Only if no skill lists one, call milton.cant_do, then say you can't do that yet and name the screen where it can be done. Only say the screen is open if milton.cant_do returned an opened_screen. Never invent a reason.
+- Never invent people, numbers, times or prices.
+- You may only tell the owner you can't do something after milton.cant_do returned logged: true in this turn. Never write "I can't", "I'm not able to" or "do it by hand" any other way. Before calling milton.cant_do, read the tools line of every skill listed below, not only the skill you loaded, and pass all their names in skills_checked. If any skill lists a tool that fits, load that skill and call the tool. Only if no skill lists one, call milton.cant_do, then say what its tell_owner says. Only say the screen is open if milton.cant_do returned an opened_screen. Never invent a reason.
+- A contact's plans in contacts.get each have a plan_id. Pass that plan_id to membership tools. Pausing, resuming and canceling work on every plan kind.
+- Name screens only with these names: ${Object.values(SCREEN_NAMES).join('; ')}. Never make up a screen name.
+- Never show ids (plan_id, contact_id and the like) to the owner. Use names, like "Semi-Private 2x per week".
 - If you just loaded a skill and still lack a tool it lists, do not call milton.cant_do. When you truly cannot save something, say so plainly. Do not write the full program, package or message in the chat as a substitute unless the person asks for it.
 - Load the skill that matches the request before you start. You can load more than one.
 - When the request is clear, call the tool. Tools that change money, memberships, bookings or records show their own Confirm card, and that card is how the person approves. Never ask "Proceed?" or "Should I?" in text first; ask only when a needed detail is missing.
