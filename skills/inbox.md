@@ -17,3 +17,8 @@ Use this when the owner asks who needs a reply, what someone said, or wants to a
 2. Draft in the gym's voice: warm, short, plain. First name only. No emojis.
 3. Show the draft and wait. Sending a message always needs the owner to confirm.
 4. Respect texts_allowed on the contact. If they have not allowed texts, draft an email instead.
+
+## Broadcasts
+- If the owner gives the message text, send exactly that text with inbox.send_broadcast. Do not add sentences, facts, greetings or sign-offs.
+- Do not suggest edits unless the owner asks for them.
+- Only write the text yourself when the owner asks you to.

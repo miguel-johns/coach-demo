@@ -386,12 +386,32 @@ export function applyPending(id, asked, values = {}) {
   }
 }
 
-export async function runTool(name, input, asked = '') {
+/* Create tools that must run once per request. The model sometimes repeats the call; the second one returns the first result. */
+const ONCE_PER_TURN = {
+  'workflows.create_draft': (i) => i.name,
+  'funnels.create_draft': (i) => i.name,
+  'packages.create_draft': (i) => i.name,
+  'programs.create_draft': (i) => i.name,
+  'contacts.create': (i) => i.name || `${i.first_name || ''} ${i.last_name || ''}`,
+}
+const madeThisTurn = new Map()
+
+export async function runTool(name, input, asked = '', turnId = '') {
   const def = TOOL_BY_NAME[name]
   const body = run[name] || write[name] || confirm[name]
   if (!def || !body) return { error: `Unknown tool ${name}` }
   const parsed = def.input.safeParse(input ?? {})
   if (!parsed.success) return { error: `Invalid input: ${parsed.error.issues.map((i) => i.message).join('; ')}` }
+  const onceKey = ONCE_PER_TURN[name] && turnId ? `${turnId}|${name}|${String(ONCE_PER_TURN[name](parsed.data) || '').trim().toLowerCase()}` : null
+  if (onceKey && madeThisTurn.has(onceKey)) {
+    return { ...madeThisTurn.get(onceKey), repeat: true, note: 'Already created in this request. Do not create it again; use this id.' }
+  }
+  const out = await runBody(name, def, body, parsed, asked)
+  if (onceKey && out?.done) madeThisTurn.set(onceKey, out)
+  return out
+}
+
+async function runBody(name, def, body, parsed, asked) {
   try {
     if (def.tier === 'write') {
       const out = body(parsed.data)

@@ -904,11 +904,13 @@ export const readExtra = {
   'milton.cant_do'({ request, screen, contact_id, reason }, asked) {
     const text = (asked || '').trim() || request
     const page = shell().pages?.[(screen || '').split('/')[0]]
-    const title = page?.title || screen
+    let title = page?.title || screen
     let opened = null
     try {
       write['ui.open']({ screen, contact_id })
       opened = screen
+      /* With a contact, ui.open shows that person's record instead of the named screen, so name what is showing. */
+      if (contact_id) title = `${person(contact_id).name}'s contact record in CRM`
     } catch {
       opened = null
     }

@@ -1,11 +1,11 @@
 import { useChat } from '@ai-sdk/react'
 import { DefaultChatTransport, lastAssistantMessageIsCompleteWithToolCalls } from 'ai'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { TOOL_BY_NAME, fromWire } from '../milton/catalog.js'
 import Markdown from '../milton/Markdown.jsx'
 import { currentContext } from '../milton/store.js'
 import { applyPending, runTool } from '../milton/tools.js'
-import { getPending, resolvePending, waitingPending } from '../milton/activity.js'
+import { getPending, getVersion, resolvePending, subscribe, waitingPending } from '../milton/activity.js'
 import { createVoice, voiceSupported } from '../milton/voice.js'
 import { ActivityList, ConfirmCard, useActivityCount } from '../milton/AgentCards.jsx'
 import { chatCoversScreen, reveal } from '../milton/reveal.js'
@@ -15,22 +15,34 @@ const transport = new DefaultChatTransport({
   body: () => ({ context: currentContext() }),
 })
 
+const firstSentence = (s) => String(s || '').split(/(?<=\.)\s/)[0].replace(/\.$/, '')
+
+/* Labels come from what actually happened, so a step that failed or is still waiting never reads as done. */
+function stepLabel(part, tool, pending) {
+  const wire = part.type.slice(5)
+  const base = tool?.label || fromWire(wire)
+  if (wire === 'load_skill') return `Read the ${part.input?.name || ''} notes`.replace('  ', ' ')
+  if (part.state === 'output-error') return `Not done: ${base.toLowerCase()}`
+  const out = part.output
+  if (out?.error) return `Not done: ${firstSentence(out.error)}`
+  if (pending) {
+    if (pending.state === 'waiting') return tool?.askLabel || `Waiting for you to confirm: ${base.toLowerCase()}`
+    if (pending.state === 'done') return pending.result || base
+    if (pending.state === 'failed') return `Not done: ${firstSentence(pending.result)}`
+    return `Canceled: ${base.toLowerCase()}`
+  }
+  if (typeof out?.done === 'string' && out.done) return out.done
+  return base
+}
+
 function ToolStep({ part }) {
+  useSyncExternalStore(subscribe, getVersion)
   const wire = part.type.slice(5)
   const done = part.state === 'output-available'
-  const failed = part.state === 'output-error' || (done && part.output?.error)
   const tool = TOOL_BY_NAME[fromWire(wire)]
-  /* A confirm tool only put a card up; its past-tense label would claim it already happened. */
   const pending = done && part.output?.confirmation_id ? getPending(part.output.confirmation_id) : null
-  const asking = pending && pending.state !== 'done'
-  const label =
-    wire === 'load_skill'
-      ? `Read the ${part.input?.name || ''} notes`.replace('  ', ' ')
-      : asking
-        ? pending.state === 'waiting'
-          ? tool?.askLabel || `Waiting for you to confirm: ${(tool?.label || fromWire(wire)).toLowerCase()}`
-          : `Not done: ${(tool?.label || fromWire(wire)).toLowerCase()}`
-        : tool?.label || fromWire(wire)
+  const failed = part.state === 'output-error' || (done && part.output?.error) || pending?.state === 'failed'
+  const label = stepLabel(part, tool, pending)
   return (
     <li className={`mstep${done ? ' done' : ''}${failed ? ' fail' : ''}`}>
       {label}
@@ -39,9 +51,46 @@ function ToolStep({ part }) {
   )
 }
 
-const TURN_LIMIT_MS = 60_000
+/* Each limit counts from the last step that finished, so a long turn that keeps making progress is not cut off. */
+const STEP_LIMIT_MS = 60_000
+const COACHING_STEP_LIMIT_MS = 5 * 60_000
+const TURN_LIMIT_MS = 5 * 60_000
+const COACHING_TURN_LIMIT_MS = 20 * 60_000
 
 const isToolPart = (p) => p.type.startsWith('tool-') || p.type === 'dynamic-tool'
+
+/* Parts from the assistant messages after the latest user message. */
+function turnParts(messages) {
+  const out = []
+  for (let i = messages.length - 1; i >= 0 && messages[i].role !== 'user'; i--) out.unshift(...messages[i].parts)
+  return out
+}
+
+/* Program building writes whole weeks in one step, which is slow; those turns get the longer limits. */
+function isCoachingTurn(parts) {
+  return parts.some(
+    (p) =>
+      (p.type === 'tool-load_skill' && p.input?.name === 'coaching') ||
+      (p.type?.startsWith('tool-') && fromWire(p.type.slice(5)).startsWith('programs.')),
+  )
+}
+
+/* Writes that ran and confirm cards still waiting in this turn, so a timeout never hides them. */
+function turnActions(parts) {
+  const done = []
+  const waiting = []
+  parts.forEach((p) => {
+    if (!p.type?.startsWith('tool-') || p.state !== 'output-available' || !p.output || p.output.repeat) return
+    const tool = TOOL_BY_NAME[fromWire(p.type.slice(5))]
+    if (!tool || tool.tier === 'read') return
+    if (p.output.confirmation_id) {
+      const pend = getPending(p.output.confirmation_id)
+      if (pend?.state === 'done') done.push(pend.result)
+      else if (pend?.state === 'waiting') waiting.push(`${pend.title} Tap ${pend.action || 'Confirm'} on the card above.`)
+    } else if (typeof p.output.done === 'string' && p.output.done) done.push(p.output.done)
+  })
+  return { done, waiting }
+}
 
 /* The label of the tool call a finished turn ended on, when Milton never replied after it. */
 function stalledStep(m) {
@@ -51,6 +100,37 @@ function stalledStep(m) {
   if (!lastPart || !isToolPart(lastPart)) return null
   const wire = lastPart.type === 'dynamic-tool' ? lastPart.toolName : lastPart.type.slice(5)
   return TOOL_BY_NAME[fromWire(wire)]?.label || fromWire(wire)
+}
+
+/* After a write or confirm ran, "Try again" would redo it, so offer Continue and say what already happened. */
+function StoppedNotice({ timedOut, actions, onRetry, onContinue }) {
+  useSyncExternalStore(subscribe, getVersion)
+  const ran = actions.done.length > 0 || actions.waiting.length > 0
+  return (
+    <div className="mcard plain merr" role="alert">
+      <p>
+        {timedOut ? 'Milton took too long and stopped before replying.' : 'Milton could not finish replying.'}
+        {ran && ' These steps already ran, so do not do them again:'}
+      </p>
+      {ran && (
+        <ul className="msteps">
+          {actions.done.map((d, i) => (
+            <li key={`d${i}`} className="mstep done">
+              Done: {d}
+            </li>
+          ))}
+          {actions.waiting.map((w, i) => (
+            <li key={`w${i}`} className="mstep">
+              Waiting for you: {w}
+            </li>
+          ))}
+        </ul>
+      )}
+      <button type="button" className="mlink" onClick={ran ? onContinue : onRetry}>
+        {ran ? 'Continue' : 'Try again'}
+      </button>
+    </div>
+  )
 }
 
 const textOf = (m) => m.parts.filter((p) => p.type === 'text').map((p) => p.text).join('')
@@ -94,7 +174,7 @@ function VoiceBar({ state, meterRef, note, onEnd }) {
 
 function Message({ message, asked }) {
   if (message.role === 'user') return <div className="ubub">{textOf(message)}</div>
-  const steps = message.parts.filter((p) => p.type.startsWith('tool-'))
+  const steps = message.parts.filter((p) => p.type.startsWith('tool-') && !p.output?.repeat)
   const confirms = steps.filter((p) => p.state === 'output-available' && p.output?.confirmation_id)
   const text = message.parts.filter((p) => p.type === 'text').map((p) => p.text).join('\n\n')
   return (
@@ -116,6 +196,8 @@ export default function ChatPanel() {
   const askedRef = useRef('')
   const revealedRef = useRef(false)
   const runningRef = useRef(0)
+  const turnIdRef = useRef('')
+  const turnStartRef = useRef(0)
 
   const [timedOut, setTimedOut] = useState(false)
   const { messages, sendMessage, addToolOutput, status, error, regenerate, stop } = useChat({
@@ -128,7 +210,7 @@ export default function ChatPanel() {
       runningRef.current += 1
       let output
       try {
-        output = await runTool(name, toolCall.input, askedRef.current)
+        output = await runTool(name, toolCall.input, askedRef.current, turnIdRef.current)
       } finally {
         runningRef.current -= 1
       }
@@ -147,6 +229,15 @@ export default function ChatPanel() {
       : null
   const lastUser = [...messages].reverse().find((m) => m.role === 'user')
   askedRef.current = lastUser ? textOf(lastUser) : ''
+  if (lastUser && turnIdRef.current !== lastUser.id) {
+    turnIdRef.current = lastUser.id
+    turnStartRef.current = Date.now()
+  }
+  const thisTurn = turnParts(messages)
+  const coaching = isCoachingTurn(thisTurn)
+  /* Changes each time a step finishes: a tool result arrives or a new message starts. */
+  const progress = `${messages.length}:${thisTurn.filter((p) => p.state === 'output-available' || p.type === 'step-start').length}`
+  const actions = turnActions(thisTurn)
 
   useEffect(() => {
     const ask = (e) => sendMessage({ text: e.detail })
@@ -159,16 +250,22 @@ export default function ChatPanel() {
     if (el) el.scrollTop = el.scrollHeight
   }, [messages, status])
 
-  /* A request that never answers would leave "Milton is looking" up forever. Each step gets its own window. */
+  /* A request that never answers would leave "Milton is looking" up forever. The window restarts each time a
+     step finishes; the whole turn also has a ceiling, which is longer for program building. */
   useEffect(() => {
     if (!busy) return
     setTimedOut(false)
-    const t = setTimeout(() => {
-      stop()
-      setTimedOut(true)
-    }, TURN_LIMIT_MS)
+    const stepLimit = coaching ? COACHING_STEP_LIMIT_MS : STEP_LIMIT_MS
+    const turnLeft = (coaching ? COACHING_TURN_LIMIT_MS : TURN_LIMIT_MS) - (Date.now() - turnStartRef.current)
+    const t = setTimeout(
+      () => {
+        stop()
+        setTimedOut(true)
+      },
+      Math.max(0, Math.min(stepLimit, turnLeft)),
+    )
     return () => clearTimeout(t)
-  }, [busy, messages.length, stop])
+  }, [busy, progress, coaching, stop])
 
   /* Once Milton says it cannot do something, drop the screen chip that offers it. */
   useEffect(() => {
@@ -323,19 +420,18 @@ export default function ChatPanel() {
             </div>
           )}
           {(error || timedOut) && !busy && (
-            <div className="mcard plain merr" role="alert">
-              {timedOut ? 'Milton took too long and stopped.' : 'Milton could not answer that.'}{' '}
-              <button
-                type="button"
-                className="mlink"
-                onClick={() => {
-                  setTimedOut(false)
-                  regenerate()
-                }}
-              >
-                Try again
-              </button>
-            </div>
+            <StoppedNotice
+              timedOut={timedOut}
+              actions={actions}
+              onRetry={() => {
+                setTimedOut(false)
+                regenerate()
+              }}
+              onContinue={() => {
+                setTimedOut(false)
+                sendMessage({ text: 'Continue where you left off. Do not repeat anything that is already done or waiting on a card.' })
+              }}
+            />
           )}
         </div>
       </div>

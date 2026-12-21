@@ -104,7 +104,7 @@ export const MORE_TOOLS = [
     name: 'inbox.send_broadcast',
     tier: 'confirm',
     label: 'Sent a broadcast',
-    description: 'Text the same message to many people. The card shows the count and names before anything sends. People who cannot get texts are skipped.',
+    description: 'Text the same message to many people. The card shows the count and names before anything sends. People who cannot get texts are skipped. If the owner gave the message text, body must be exactly that text: do not add sentences, facts, greetings or sign-offs. Only offer edits if they ask.',
     input: z.object({ contact_ids: z.array(contactId).min(2).max(1000), body: z.string().min(1).max(480) }),
   },
   {
