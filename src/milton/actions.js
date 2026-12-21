@@ -869,11 +869,12 @@ export const confirm = {
       fields: reasonFields('Pause', reason, note),
       action: 'Pause it',
       apply(v) {
-        const before = { state: pl.state, reason: pl.reason, note: pl.note, failed: pl.failed, pauseStart: pl.pauseStart, pauseUntil: pl.pauseUntil }
+        const before = { state: pl.state, reason: pl.reason, note: pl.note, failed: pl.failed, next: pl.next, pauseStart: pl.pauseStart, pauseUntil: pl.pauseUntil }
         const len = p.thread.length
         const msg = payOps().pause(key, v.reason, (v.note || '').trim())
         pl.pauseStart = start
         pl.pauseUntil = until
+        if (until) pl.next = until
         return {
           result: { contact_id, plan_id: pl.id, state: 'Paused', reason: v.reason, starts: start, ends: until },
           summary: msg,
