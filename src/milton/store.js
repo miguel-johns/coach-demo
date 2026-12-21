@@ -11,6 +11,13 @@ export function refresh() {
   shell()?.render()
 }
 
+/* The Admin's Manager switches on the Team card. Refunds and price changes are off unless turned on. */
+export function managerSwitches() {
+  const sw = db()?.ACCESS?.Manager?.sw || []
+  const on = (k) => sw.some((s) => s.k === k && s.on === true)
+  return { refund: on('refund'), prices: on('prices') }
+}
+
 export function currentContext() {
   const DB = db()
   const M = shell()
@@ -20,7 +27,8 @@ export function currentContext() {
     gym: { name: DB.GYM.name, phone: DB.GYM.num, site: DB.GYM.site, timezone: DB.GYM.tz },
     today: DB.TODAY,
     now: M.toMin ? formatMinutes(DB.NOW) : null,
-    you: M.you(),
+    you: { name: M.you().name, role: M.you().role },
+    manager_can: managerSwitches(),
     programming_note: M.wbOps?.note().status === 'approved' ? M.wbOps.note().text : null,
     team: DB.TEAM.map((t) => ({ id: t.id, name: t.name, role: t.role })),
     services: DB.SERVICES.map((s) => ({ id: s.id, name: s.name, where: s.where })),
