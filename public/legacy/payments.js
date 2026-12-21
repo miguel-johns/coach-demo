@@ -225,6 +225,7 @@
 
   /* Subscriptions */
   function subs(){
+    wakeDue();
     var o=[];
     M.people().forEach(function(p){p.plans.forEach(function(pl){ if(!pl.dates) return; var s=pl.state||"Active"; o.push({key:p.id+":"+pl.id,p:p,pl:pl,state:s}) })});
     canceled.forEach(function(c){o.push(c)});
@@ -238,7 +239,7 @@
       var pl=s.pl, p=s.p, kind=pl.kind.toLowerCase(), per=pl.price.replace(/^\S+ /,"");
       var next=s.state==="Canceled"?"Canceled "+sd(TODAY)+". Reason: "+s.reason.toLowerCase():(s.state==="Paused"?"Paused until "+ld(pl.next)+". Reason: "+String(pl.reason||"not given").toLowerCase():(s.state==="Trial"?"Trial ends "+sd(pl.next):(pl.failed?"Renewal failed "+sd(pl.failed)+". Next try "+sd(pl.next):(pl.first?"First charge "+sd(pl.next):"Renews "+sd(pl.next)))));
       var chip=s.state==="Active"?(pl.failed?'<span class="chip err">Payment failed</span>':(pl.first?'<span class="chip mist">First charge '+sd(pl.next)+'</span>':'<span class="chip ok">Active</span>')):(s.state==="Trial"?'<span class="chip mist">Trial</span>':(s.state==="Paused"?'<span class="chip warn">Paused</span>':'<span class="chip">Canceled</span>'));
-      var acts=s.state==="Canceled"?"":(s.state==="Paused"?'<button class="btn sm" data-act="yresume" data-id="'+s.key+'">Resume</button>':'<button class="btn sm" data-act="yask" data-id="'+s.key+'|Pause">Pause</button>')+'<button class="btn sm quiet" data-act="yask" data-id="'+s.key+'|Cancel">Cancel</button>';
+      var acts=s.state==="Canceled"?"":(s.state==="Paused"?'<button class="btn sm" data-act="ymanage" data-id="'+s.key+'">Resume</button>':'<button class="btn sm" data-act="yask" data-id="'+s.key+'|Pause">Pause</button>')+'<button class="btn sm quiet" data-act="yask" data-id="'+s.key+'|Cancel">Cancel</button>';
       h+='<div class="row"><div class="what"><div class="t"><button class="link" data-act="record" data-id="'+p.id+'">'+esc(p.name)+'</button></div><div class="m">'+esc(pl.name)+", "+kind+". "+esc(next)+'.</div></div><div class="amt">'+usd(pl.amt)+' <span class="m">'+esc(per)+'</span></div>'+chip+'<div class="acts">'+(s.state==="Canceled"?"":'<button class="btn sm" data-act="ymanage" data-id="'+s.key+'" >Manage</button>')+'</div>';
       h+='</div>';
     });
@@ -396,37 +397,61 @@
   A.yask=function(id){if(!id) return M.closePanel(); var a=id.split("|"); st.manage=a[0]; st.reason={key:a[0],kind:a[1]}; if(M.panel&&M.panel.name==="ysubp") M.renderPanel(); else M.openPanel("ysubp")};
   M.panels.ysubp=function(){
     var x=findSub(st.manage); if(!x.pl) return ""; var p=x.p, pl=x.pl, kind=pl.kind.toLowerCase(), k=st.reason.kind, paused=pl.state==="Paused";
-    return '<div class="sph"><div><h3>'+esc(p.first)+"'s "+kind+'</h3><div class="m">'+esc(pl.name)+", "+usd(pl.amt)+'</div></div>'+M.px+'</div><div class="spb">'+(paused?'<div class="infobox">Paused'+(pl.reason?". Reason: "+esc(String(pl.reason).toLowerCase()):"")+'. No charges until it resumes.</div><div><button class="btn" data-act="yresume" data-id="'+st.manage+'">Resume now</button></div><div class="k" style="margin-top:6px">Or cancel it</div>':'<div class="field"><label>What do you want to do?</label><div class="seg">'+["Pause","Cancel"].map(function(o){return '<button data-act="yask" data-id="'+st.manage+"|"+o+'" aria-pressed="'+(k===o)+'">'+o+'</button>'}).join("")+'</div></div>')
+    return '<div class="sph"><div><h3>'+esc(p.first)+"'s "+kind+'</h3><div class="m">'+esc(pl.name)+", "+usd(pl.amt)+'</div></div>'+M.px+'</div><div class="spb">'+(paused?'<div class="infobox">Paused'+(pl.reason?". Reason: "+esc(String(pl.reason).toLowerCase()):"")+'. '+(pl.pauseUntil?'Billing resumes '+ld(pl.pauseUntil)+' by itself.':'No charges until it resumes.')+'</div><div class="field"><label for="yCharge">Resume now and charge on</label><input id="yCharge" type="date" min="'+TODAY+'" value="'+TODAY+'"><div class="m">That day starts a new billing cycle.</div></div><div><button class="btn" data-act="yresume" data-id="'+st.manage+'">Resume</button></div><div class="k" style="margin-top:6px">Or cancel it</div>':'<div class="field"><label>What do you want to do?</label><div class="seg">'+["Pause","Cancel"].map(function(o){return '<button data-act="yask" data-id="'+st.manage+"|"+o+'" aria-pressed="'+(k===o)+'">'+o+'</button>'}).join("")+'</div></div>')
+      +(k==="Pause"&&!paused?'<div class="field"><label>Paused from</label><div>'+ld(TODAY)+'</div></div><div class="field"><label for="yUntil">Billing resumes on</label><input id="yUntil" type="date" min="'+M.addDays(TODAY,1)+'" value=""><div class="m">It turns back on by itself that day and charges. That day starts a new billing cycle.</div></div>':"")
       +'<div class="field"><label for="yWhy">Reason to '+k.toLowerCase()+'</label><select id="yWhy">'+WHY[k].map(function(o){return '<option>'+o+'</option>'}).join("")+'</select></div><div class="field"><label for="yNote">Note (optional)</label><input id="yNote"></div><div class="m">'+(k==="Pause"?"No charges while it is paused. "+esc(p.first)+" keeps what is already paid for.":"Nothing more is charged. "+esc(p.first)+" keeps access through what is already paid for.")+'</div></div><div class="spf"><button class="btn pri" data-act="yconfirm">Review '+(k==="Pause"?"pause":"cancellation")+'</button><button class="btn" data-act="pclose">Keep it</button></div>';
   };
   A.yconfirm=function(){
-    var s2=findSub(st.reason.key), p=s2.p, pl=s2.pl, why=$("yWhy").value, note=$("yNote").value.trim(), kind=pl.kind.toLowerCase(), k=st.reason.kind;
-    M.confirm({title:k+" "+p.first+"'s "+kind+"?",body:k==="Pause"?pl.name+" stops charging until you resume it. Reason: "+why.toLowerCase()+".":pl.name+" ends and nothing more is charged. To bring it back you would sell it again. Reason: "+why.toLowerCase()+".",no:"Keep it",yes:k==="Pause"?"Pause it":"Cancel it",run:function(){
+    var s2=findSub(st.reason.key), p=s2.p, pl=s2.pl, why=$("yWhy").value, note=$("yNote").value.trim(), kind=pl.kind.toLowerCase(), k=st.reason.kind, until=$("yUntil")?$("yUntil").value:"";
+    if(k==="Pause"&&!(until>TODAY)) return M.toast("Pick the day billing resumes, after today.");
+    M.confirm({title:k+" "+p.first+"'s "+kind+"?",body:k==="Pause"?pl.name+" is paused from "+ld(TODAY)+". Billing resumes on "+ld(until)+cycleNote(pl,until)+". Reason: "+why.toLowerCase()+".":pl.name+" ends and nothing more is charged. To bring it back you would sell it again. Reason: "+why.toLowerCase()+".",no:"Keep it",yes:k==="Pause"?"Pause it":"Cancel it",run:function(){
       st.reason=null; st.manage=null; M.closePanel();
-      re(k==="Pause"?ops.pause(s2key(p,pl),why,note):ops.cancel(s2key(p,pl),why,note))}});
+      try{re(k==="Pause"?ops.pause(s2key(p,pl),why,note,until):ops.cancel(s2key(p,pl),why,note))}catch(e){M.toast(e.message)}}});
   };
-  A.yresume=function(id){M.closePanel(); st.manage=null; st.reason=null; re(ops.resume(id))};
+  A.yresume=function(id){var el=$("yCharge"), on=el&&el.value||TODAY; var msg; try{msg=ops.resume(id,on)}catch(e){return M.toast(e.message)} M.closePanel(); st.manage=null; st.reason=null; re(msg)};
   function s2key(p,pl){return p.id+":"+pl.id}
   function subFail(m){return new Error(m)}
-  function needSub(key){var s=findSub(key); if(!s.p||!s.pl) throw subFail("That membership was not found."); return s}
+  function needSub(key){wakeDue(); var s=findSub(key); if(!s.p||!s.pl) throw subFail("That membership was not found."); return s}
+  var ISO=/^\d{4}-\d{2}-\d{2}$/;
+  /* A package's billing cycle comes from its price, like "$449.00 a month". Packs have none. */
+  function cycleOf(pl){var t=String(pl.price||"").toLowerCase();
+    if(/\b(a|per|every) week\b|weekly/.test(t)) return {days:7,word:"week"};
+    if(/\b(a|per|every) year\b|yearly|annual/.test(t)) return {months:12,word:"year"};
+    if(/\b(a|per|every) month\b|monthly/.test(t)) return {months:1,word:"month"};
+    return null}
+  /* Jan 31 plus a month is Feb 28, not Mar 3. */
+  function addCycle(iso,c){if(c.days) return M.addDays(iso,c.days); var a=iso.split("-"), y=+a[0], m=+a[1]-1+c.months, d=+a[2], last=new Date(Date.UTC(y,m+1,0)).getUTCDate(); return new Date(Date.UTC(y,m,Math.min(d,last))).toISOString().slice(0,10)}
+  function chargeAfter(pl,iso){var c=cycleOf(pl); return c?addCycle(iso,c):null}
+  function cycleNote(pl,iso){var c=cycleOf(pl); return c?", then every "+c.word+" from that day (next "+ld(addCycle(iso,c))+")":""}
+  function wake(p,pl,on){pl.state=null; pl.reason=null; pl.pauseStart=null; pl.pauseUntil=null; if(cycleOf(pl)) pl.next=on}
+  /* A pause whose billing resume date has come turns back on by itself, charging that day. */
+  function wakeDue(){M.people().forEach(function(p){p.plans.forEach(function(pl){
+    if(pl.state==="Paused"&&pl.pauseUntil&&pl.pauseUntil<=TODAY){var on=pl.pauseUntil; wake(p,pl,on);
+      p.thread.push({k:"event",day:"Today",t:"just now",body:pl.name+" resumed on its own on "+ld(on)+". Charged that day; next charge "+ld(chargeAfter(pl,on)||on)+"."})}})})}
   var ops=M.payOps={
     reasons:WHY, findSub:findSub,
-    /* Stops charges until resumed. Credits already paid for stay usable. A note goes on their record; no text is sent. */
-    pause:function(key,why,note){var s=needSub(key), p=s.p, pl=s.pl; if(pl.state==="Paused") throw subFail(pl.name+" is already paused.");
-      pl.state="Paused"; pl.reason=why; pl.note=note||""; pl.failed=null;
-      p.thread.push({k:"event",day:"Today",t:"just now",body:M.you().name+" paused "+pl.name+". Reason: "+String(why).toLowerCase()+(note?". "+note:"")});
-      return p.name+"'s "+pl.kind.toLowerCase()+" is paused. No charges until it resumes."},
+    cycleOf:cycleOf, addCycle:addCycle, chargeAfter:chargeAfter, wakeDue:wakeDue,
+    /* Stops charges until resumeOn. On resumeOn it turns back on by itself and charges, and that day starts a new billing cycle. A note goes on their record; no text is sent. */
+    pause:function(key,why,note,resumeOn){var s=needSub(key), p=s.p, pl=s.pl; if(pl.state==="Paused") throw subFail(pl.name+" is already paused.");
+      if(!ISO.test(resumeOn||"")) throw subFail("Pick the day billing resumes.");
+      if(resumeOn<=TODAY) throw subFail("Billing has to resume after today, "+ld(TODAY)+".");
+      pl.state="Paused"; pl.reason=why; pl.note=note||""; pl.failed=null; pl.pauseStart=TODAY; pl.pauseUntil=resumeOn; if(cycleOf(pl)) pl.next=resumeOn;
+      p.thread.push({k:"event",day:"Today",t:"just now",body:M.you().name+" paused "+pl.name+" from "+sd(TODAY)+". Billing resumes "+ld(resumeOn)+". Reason: "+String(why).toLowerCase()+(note?". "+note:"")});
+      return p.name+"'s "+pl.kind.toLowerCase()+" is paused. Billing resumes "+ld(resumeOn)+cycleNote(pl,resumeOn)+"."},
     /* Ends it. Nothing more is charged; they keep what is already paid for. It moves to past plans. */
     cancel:function(key,why,note){var s=needSub(key), p=s.p, pl=s.pl;
       p.plans=p.plans.filter(function(x){return x!==pl}); p.past.unshift([pl.name,sd(pl.start)+" to "+sd(TODAY),"Canceled"]);
       canceled.push({key:"x"+Date.now(),p:p,pl:pl,state:"Canceled",reason:why});
       p.thread.push({k:"event",day:"Today",t:"just now",body:M.you().name+" canceled "+pl.name+". Reason: "+String(why).toLowerCase()+(note?". "+note:"")});
       return p.name+"'s "+pl.kind.toLowerCase()+" is canceled. Nothing more will be charged."},
-    /* Charging restarts. The next charge is Dec 20. */
-    resume:function(key){var s=needSub(key); if(s.pl.state!=="Paused") throw subFail(s.pl.name+" is not paused.");
-      s.pl.state=null; s.pl.reason=null; s.pl.next="2026-12-20";
-      s.p.thread.push({k:"event",day:"Today",t:"just now",body:M.you().name+" resumed "+s.pl.name+". Next charge Dec 20."});
-      return s.p.name+"'s "+s.pl.kind.toLowerCase()+" is active again. Next charge Dec 20."},
+    /* Charging restarts on chargeOn (today if not given). That day starts a new billing cycle. */
+    resume:function(key,chargeOn){var s=needSub(key), pl=s.pl; if(pl.state!=="Paused") throw subFail(pl.name+" is not paused.");
+      chargeOn=chargeOn||TODAY;
+      if(!ISO.test(chargeOn)) throw subFail("Pick the day to charge.");
+      if(chargeOn<TODAY) throw subFail("The charge day can't be before today, "+ld(TODAY)+".");
+      wake(s.p,pl,chargeOn);
+      s.p.thread.push({k:"event",day:"Today",t:"just now",body:M.you().name+" resumed "+pl.name+". Next charge "+ld(chargeOn)+"."});
+      return s.p.name+"'s "+pl.kind.toLowerCase()+" is active again. Next charge "+ld(chargeOn)+cycleNote(pl,chargeOn)+"."},
     unCancel:function(p,pl){var i=canceled.findIndex(function(c){return c.pl===pl}); if(i>-1) canceled.splice(i,1)},
     promos:function(){return promos}, blankPromo:blank, problems:function(d){return problems(d)},
     /* Saves a promo code exactly as the editor does. Live codes work at checkout; drafts do nothing until made live. */

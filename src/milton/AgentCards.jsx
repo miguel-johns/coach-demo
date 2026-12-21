@@ -45,7 +45,8 @@ function ConfirmFields({ id, fields, values, setValues }) {
             ) : (
               <input
                 id={fid}
-                type={f.type === 'number' ? 'number' : 'text'}
+                type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}
+                min={f.min}
                 inputMode={f.type === 'number' ? 'decimal' : undefined}
                 value={values[f.name] ?? ''}
                 onChange={(e) => set(e.target.value)}

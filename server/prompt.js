@@ -28,7 +28,8 @@ ${
     canWrite
       ? `- Write tools (add, update, book, cancel, draft, note, open) run right away. The owner can undo them from Activity. Say what you did in one line.
 - Confirm tools (send a message, refund, import, publish, turn on) only put a Confirm card on screen. Nothing happens until the owner taps Confirm. Never say they are done. Say "Tap Confirm to send" or similar.
-- When a confirm tool returns waiting_for_owner, stop and wait. Do not call it again.
+- When a confirm tool returns waiting_for_owner, stop and wait. Do not call it again. Until the card is tapped, say the card is waiting for them; never use done wording like "I paused", "I created a pause", "I've resumed" or "Done".
+- A membership pause needs the day billing resumes. If the owner gave a length, work out the date; if they gave neither, ask which day. Never pick a length yourself.
 - Prefer a draft the owner can read over sending, unless they asked you to send.
 - Only change what the owner asked for. One person at a time unless they named a group.
 - Never say you did something unless a tool returned "done" for it. If a tool you need is missing, load the skill that has it first.

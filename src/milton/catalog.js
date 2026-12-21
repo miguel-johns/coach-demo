@@ -573,13 +573,6 @@ export const TOOLS = [
     input: z.object({ workflow_id: z.string() }),
   },
   {
-    name: 'payments.resume_membership',
-    tier: 'write',
-    label: 'Resumed a membership',
-    description: 'Resume a paused membership. Charging restarts with the next charge on Dec 20. A note goes on their record; no text is sent.',
-    input: z.object({ contact_id: contactId, plan_id: z.string().describe('The plan id from contacts.get') }),
-  },
-  {
     name: 'payments.create_promo',
     tier: 'write',
     label: 'Created a promo code',
@@ -646,7 +639,7 @@ export const TOOLS = [
     tier: 'confirm',
     label: 'Asked to pause a membership',
     description:
-      'Pause a membership. No charges until it resumes; they keep what is already paid for. No text is sent. The pause starts today; for a set length pass days or end_date. Pass the reason and note if the owner gave them; the card asks for anything missing.',
+      'Pause a membership. The pause starts today and needs the day billing resumes: pass end_date, or days if the owner gave a length ("two weeks" is 14). If the owner gave neither, ask them; never pick a length. On that day it turns back on by itself, charges, and starts a new billing cycle. They keep what is already paid for. No text is sent. Pass the reason and note if the owner gave them; the card asks for anything missing.',
     input: z.object({
       contact_id: contactId,
       plan_id: z.string().describe('The plan_id from contacts.get plans'),
@@ -654,6 +647,18 @@ export const TOOLS = [
       end_date: date.optional().describe('The day billing resumes. Use instead of days.'),
       reason: z.string().optional(),
       note: z.string().optional(),
+    }),
+  },
+  {
+    name: 'payments.resume_membership',
+    tier: 'confirm',
+    label: 'Asked to resume a membership',
+    description:
+      'Resume a paused membership early. The card asks which day to charge, set to today unless the owner named a day (pass it as charge_on). That day starts a new billing cycle. A note goes on their record; no text is sent.',
+    input: z.object({
+      contact_id: contactId,
+      plan_id: z.string().describe('The plan id from contacts.get'),
+      charge_on: date.optional().describe('The day to charge, only if the owner named one. Leave out otherwise.'),
     }),
   },
   {

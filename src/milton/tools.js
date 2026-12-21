@@ -451,11 +451,13 @@ async function runBody(name, def, body, parsed, asked) {
         confirmation_id: id,
         shown_to_owner: plan.title,
         action_button: plan.action || 'Confirm',
+        ...(plan.say && { say: plan.say }),
         ...(plan.fields?.length && {
           fields_on_card: plan.fields.map((f) => ({ field: f.label, filled_in: f.value || null, required: !!f.required })),
         }),
         note:
-          'A card is on screen. Nothing has happened yet. Tell the owner to tap the action button, and do not say it is done.' +
+          (plan.note ||
+            `A card is on screen and waiting. Nothing has happened yet. Say the card is waiting and tell the owner to tap ${plan.action || 'Confirm'}. Do not use done wording like "I paused", "I created a pause" or "Done".`) +
           (plan.fields?.some((f) => f.required && !f.value) ? ' Some required fields are empty: ask the owner for them, they can fill them in on the card.' : ''),
       }
     }

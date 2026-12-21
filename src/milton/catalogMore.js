@@ -16,7 +16,7 @@ export const MORE_TOOLS = [
     tier: 'confirm',
     label: 'Paused a membership',
     description:
-      'Pause any plan a contact has (membership, pack or subscription) so it stops billing. Same as payments.pause_membership. The pause starts today. For a set length ("two weeks") pass days, or pass end_date; the card shows the start and end. The owner confirms on a card.',
+      'Pause any plan a contact has (membership, pack or subscription) so it stops billing. Same as payments.pause_membership. The pause starts today and needs the day billing resumes: pass end_date, or days for a length ("two weeks" is 14). If the owner gave neither, ask them which day; never pick a length. On that day it turns back on by itself and starts a new billing cycle. The owner confirms on a card.',
     input: z.object({
       contact_id: contactId,
       plan_id: z.string().describe('The plan_id from contacts.get plans'),
@@ -28,10 +28,15 @@ export const MORE_TOOLS = [
   },
   {
     name: 'memberships.resume',
-    tier: 'write',
-    label: 'Resumed a membership',
-    description: 'Resume a paused membership. Same as payments.resume_membership.',
-    input: z.object({ contact_id: contactId, plan_id: z.string() }),
+    tier: 'confirm',
+    label: 'Asked to resume a membership',
+    description:
+      'Resume a paused membership early. Same as payments.resume_membership. The card asks which day to charge, set to today unless the owner named a day (pass it as charge_on). That day starts a new billing cycle.',
+    input: z.object({
+      contact_id: contactId,
+      plan_id: z.string(),
+      charge_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('The day to charge, YYYY-MM-DD, only if the owner named one.'),
+    }),
   },
   {
     name: 'memberships.cancel',

@@ -491,25 +491,6 @@ export const write = {
     return { result: { workflow_id, status: 'Archived' }, summary: msg, show: workflowShow(workflow_id), undo: () => Object.assign(w, before) }
   },
 
-  'payments.resume_membership'({ contact_id, plan_id }) {
-    const { p, pl, key } = membership(contact_id, plan_id)
-    if (pl.state !== 'Paused') throw new Error(`${pl.name} is not paused, it is ${String(pl.state || 'active').toLowerCase()}.`)
-    const before = { state: pl.state, reason: pl.reason, next: pl.next, pauseStart: pl.pauseStart, pauseUntil: pl.pauseUntil }
-    const len = p.thread.length
-    const msg = payOps().resume(key)
-    pl.pauseStart = null
-    pl.pauseUntil = null
-    return {
-      result: { contact_id, plan_id, state: 'Active', next_charge: pl.next },
-      summary: msg,
-      show: memberShow(contact_id),
-      undo: () => {
-        Object.assign(pl, before)
-        p.thread.length = len
-      },
-    }
-  },
-
   'payments.create_promo'({ code, name, type, value, live }) {
     const d = Object.assign(payOps().blankPromo(), {
       name: name || code,
@@ -860,23 +841,68 @@ export const confirm = {
       if (!Number.isInteger(days) || days < 1 || days > 365) throw new Error('days must be a whole number from 1 to 365.')
       until = shell().addDays(start, days)
     }
-    const dates = until
-      ? [`Starts: ${longDay(start)}`, `Ends: ${longDay(until)}. Billing resumes then.`]
-      : [`Starts: ${longDay(start)}`, 'No end date. It stays paused until someone resumes it.']
+    if (!until)
+      throw new Error(
+        `No card was shown. A pause needs the day billing resumes. Ask the owner which day ${p.first}'s billing should resume (or how long the pause lasts), then call this again with end_date or days. Do not pick a length yourself.`,
+      )
+    const cycle = payOps().cycleOf(pl)
     return {
       title: `Pause ${p.first}'s ${pl.kind.toLowerCase()}?`,
-      lines: [`${pl.name}, ${money(Number(pl.amt))}`, ...dates, `No charges while it is paused. ${p.first} keeps what is already paid for. A note goes on their record; no text is sent.`],
-      fields: reasonFields('Pause', reason, note),
+      lines: [
+        `${pl.name}, ${money(Number(pl.amt))}`,
+        `Paused from: ${longDay(start)}`,
+        cycle
+          ? `On the billing resume date it turns back on by itself and charges ${money(Number(pl.amt))}. That day starts a new billing cycle, so later charges come every ${cycle.word} from it.`
+          : 'On the billing resume date it turns back on by itself.',
+        `No charges while it is paused. ${p.first} keeps what is already paid for. A note goes on their record; no text is sent.`,
+      ],
+      fields: [{ name: 'resume_on', label: 'Billing resumes on', type: 'date', min: shell().addDays(start, 1), value: until, required: true }, ...reasonFields('Pause', reason, note)],
       action: 'Pause it',
+      say: `Nothing has changed yet. The card pauses ${p.first}'s ${pl.name} from ${longDay(start)}, and billing resumes on ${longDay(until)}${cycle ? `, then every ${cycle.word} from that day (next ${longDay(payOps().chargeAfter(pl, until))})` : ''}. You can change the date on the card, then tap Pause it.`,
+      note: `A card is on screen and waiting. Nothing has happened yet. It is set to pause from ${longDay(start)} with billing resuming on ${longDay(until)}${cycle ? `, then every ${cycle.word} from that day (next ${longDay(payOps().chargeAfter(pl, until))})` : ''}. Use these dates exactly as written; do not work out weekdays yourself. The owner can change the date on the card. Tell them to tap Pause it. Do not use done wording.`,
       apply(v) {
         const before = { state: pl.state, reason: pl.reason, note: pl.note, failed: pl.failed, next: pl.next, pauseStart: pl.pauseStart, pauseUntil: pl.pauseUntil }
         const len = p.thread.length
-        const msg = payOps().pause(key, v.reason, (v.note || '').trim())
-        pl.pauseStart = start
-        pl.pauseUntil = until
-        if (until) pl.next = until
+        const msg = payOps().pause(key, v.reason, (v.note || '').trim(), v.resume_on)
         return {
-          result: { contact_id, plan_id: pl.id, state: 'Paused', reason: v.reason, starts: start, ends: until },
+          result: { contact_id, plan_id: pl.id, state: 'Paused', reason: v.reason, paused_from: start, billing_resumes_on: pl.pauseUntil, next_charge: cycle ? pl.next : null, charge_after_that: payOps().chargeAfter(pl, pl.pauseUntil) },
+          summary: msg,
+          show: memberShow(contact_id),
+          undo: () => {
+            Object.assign(pl, before)
+            p.thread.length = len
+          },
+        }
+      },
+    }
+  },
+
+  'payments.resume_membership'({ contact_id, plan_id, charge_on }) {
+    const { p, pl, key } = membership(contact_id, plan_id)
+    if (pl.state !== 'Paused') throw new Error(`${pl.name} is not paused, it is ${String(pl.state || 'active').toLowerCase()}.`)
+    const today = db().TODAY
+    if (charge_on && (!ISO.test(charge_on) || charge_on < today)) throw new Error(`charge_on must be YYYY-MM-DD, today (${today}) or later.`)
+    const cycle = payOps().cycleOf(pl)
+    return {
+      title: `Resume ${p.first}'s ${pl.kind.toLowerCase()}?`,
+      lines: [
+        `${pl.name}, ${money(Number(pl.amt))}`,
+        pl.pauseUntil ? `Paused now. Billing would resume by itself on ${longDay(pl.pauseUntil)}.` : 'Paused now with no resume date.',
+        cycle
+          ? `It charges ${money(Number(pl.amt))} on the day below. That day starts a new billing cycle, so later charges come every ${cycle.word} from it.`
+          : 'It becomes active on the day below.',
+        'A note goes on their record; no text is sent.',
+      ],
+      fields: [{ name: 'charge_on', label: 'Charge on', type: 'date', min: today, value: charge_on || today, required: true }],
+      action: 'Resume it',
+      say: `Nothing has changed yet. Which day should ${p.first} be charged? The card is set to ${charge_on ? longDay(charge_on) : `today, ${longDay(today)}`}${cycle ? `, and later charges come every ${cycle.word} from that day` : ''}. Change the date on the card if needed, then tap Resume it.`,
+      note: `A card is on screen. Nothing has happened yet. Ask the owner which day to charge; the card is set to ${charge_on ? longDay(charge_on) : `today, ${longDay(today)}`} and they can change it there. Tell them to tap Resume it. Do not say it is done.`,
+      apply(v) {
+        const before = { state: pl.state, reason: pl.reason, next: pl.next, pauseStart: pl.pauseStart, pauseUntil: pl.pauseUntil }
+        const len = p.thread.length
+        const msg = payOps().resume(key, v.charge_on || today)
+        return {
+          result: { contact_id, plan_id: pl.id, state: 'Active', next_charge: cycle ? pl.next : null, charge_after_that: payOps().chargeAfter(pl, v.charge_on || today) },
           summary: msg,
           show: memberShow(contact_id),
           undo: () => {

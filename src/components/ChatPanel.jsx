@@ -26,7 +26,7 @@ function stepLabel(part, tool, pending) {
   const out = part.output
   if (out?.error) return `Not done: ${firstSentence(out.error)}`
   if (pending) {
-    if (pending.state === 'waiting') return tool?.askLabel || `Waiting for you to confirm: ${base.toLowerCase()}`
+    if (pending.state === 'waiting') return tool?.askLabel || (pending.title ? `Waiting for you: ${pending.title}` : 'Waiting for you to confirm')
     if (pending.state === 'done') return pending.result || base
     if (pending.state === 'failed') return `Not done: ${firstSentence(pending.result)}`
     return `Canceled: ${base.toLowerCase()}`
@@ -135,7 +135,8 @@ function StoppedNotice({ timedOut, actions, onRetry, onContinue }) {
 
 const textOf = (m) => m.parts.filter((p) => p.type === 'text').map((p) => p.text).join('')
 
-const REFUSAL = /\b(i can(no|')t|i(?: am|'m) (?:not able|unable)|i don'?t have a (?:tool|way)|(?:do|handle) (?:it|this|that) (?:by hand|manually))\b/i
+const DONE_WORDING = /(^\s*(?:paused|resumed|canceled|cancelled|renewed|done)\b|\bi(?:'ve| have)? (?:paused|resumed|created|canceled|cancelled|renewed|set up|scheduled)\b|\b(?:is|has been) (?:now )?(?:paused|resumed|canceled|cancelled)\b)/im
+const REFUSAL = /\b(i can(no|['’])t|i(?: am|['’]m) (?:not able|unable)|i don['’]?t have a (?:tool|way)|(?:is ?n['’]?t|is not|not) available (?:here|from here|in this)|(?:do|handle) (?:it|this|that) (?:by hand|manually))\b/i
 const SAID_YES = /^(yes|yeah|yep|yup|sure|ok(ay)?|confirm(ed)?|do it|go ahead|please do|sounds good)\b/i
 const SAID_NO = /^(no|nope|cancel|don'?t|stop|never ?mind|forget it)\b/i
 
@@ -201,7 +202,7 @@ export default function ChatPanel() {
   const turnStartRef = useRef(0)
 
   const [timedOut, setTimedOut] = useState(false)
-  const { messages, sendMessage, addToolOutput, status, error, regenerate, stop } = useChat({
+  const { messages, setMessages, sendMessage, addToolOutput, status, error, regenerate, stop } = useChat({
     transport,
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
     async onToolCall({ toolCall }) {
@@ -222,6 +223,41 @@ export default function ChatPanel() {
       }
     },
   })
+
+  /* A tapped or canceled card only changes the local pending store; the model would still read "waiting" on its next turn. */
+  const pendingVersion = useSyncExternalStore(subscribe, getVersion)
+  useEffect(() => {
+    setMessages((list) => {
+      let changed = false
+      const next = list.map((m) => {
+        if (m.role !== 'assistant') return m
+        let touched = false
+        const parts = m.parts.map((part) => {
+          const id = part.output?.status === 'waiting_for_owner' && part.output.confirmation_id
+          const p = id && getPending(id)
+          if (!p || p.state === 'waiting') return part
+          touched = true
+          return {
+            ...part,
+            output: {
+              status: p.state === 'done' ? 'confirmed_and_done' : p.state,
+              confirmation_id: id,
+              shown_to_owner: part.output.shown_to_owner,
+              result: p.result,
+              note:
+                p.state === 'done'
+                  ? `The owner tapped ${part.output.action_button} and it is done: ${p.result}. The card is no longer waiting. Read fresh data before quoting dates.`
+                  : `This card is closed (${p.state}): ${p.result || ''}. Nothing from it is waiting.`,
+            },
+          }
+        })
+        if (!touched) return m
+        changed = true
+        return { ...m, parts }
+      })
+      return changed ? next : list
+    })
+  }, [pendingVersion, setMessages])
 
   const busy = status === 'submitted' || status === 'streaming'
   const stalled =
@@ -296,6 +332,27 @@ export default function ChatPanel() {
       text: 'You said you cannot do that without calling milton.cant_do. Read the tools line of every skill, load the one with a tool that fits and do the request. Only if none fits, call milton.cant_do.',
     })
   }, [status, error, timedOut, lastRole, messages, thisTurn, sendMessage])
+
+  /* While a Confirm card waits, Milton must not describe the action as done. Done wording is replaced with a plain waiting line. */
+  useEffect(() => {
+    if (status !== 'ready' || error || timedOut || lastRole !== 'assistant') return
+    const waiting = thisTurn.filter((p) => p.output?.status === 'waiting_for_owner')
+    if (!waiting.length) return
+    const last = messages[messages.length - 1]
+    const text = last.parts.filter((p) => p.type === 'text').map((p) => p.text).join('\n')
+    const says = waiting.map((p) => p.output.say).filter(Boolean)
+    const buttons = [...new Set(waiting.map((p) => p.output.action_button))].join(' or ')
+    const line = says.length ? says.join('\n\n') : `Nothing has changed yet. The card is waiting; check the details and tap ${buttons} to go ahead.`
+    if (text === line || (!says.length && !DONE_WORDING.test(text))) return
+    let swapped = false
+    const parts = last.parts.flatMap((p) => {
+      if (p.type !== 'text') return [p]
+      if (swapped) return []
+      swapped = true
+      return [{ ...p, text: line }]
+    })
+    setMessages((all) => all.map((m) => (m.id === last.id ? { ...m, parts } : m)))
+  }, [status, error, timedOut, lastRole, messages, thisTurn, setMessages])
 
   /* Once Milton says it cannot do something, drop the screen chip that offers it. */
   useEffect(() => {
