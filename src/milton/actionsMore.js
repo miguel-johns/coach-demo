@@ -288,8 +288,9 @@ export const moreConfirm = {
     return {
       title: `Text ${send.length} ${send.length === 1 ? 'person' : 'people'}?`,
       lines: [`"${body}"`, `Goes to ${send.length}: ${names(send)}`, ...(skipped.length ? [`Skipped, cannot get texts: ${skipped.length}`] : [])],
-      action: 'Send broadcast',
-      apply() {
+  action: 'Send broadcast',
+  say: `Nothing has been sent yet. The card texts ${send.length} ${send.length === 1 ? 'person' : 'people'}${skipped.length ? ` and skips ${skipped.length} who cannot get texts` : ''}. Tap Send broadcast to send it.`,
+  apply() {
         const undos = send.map((p) => sendText(p, body))
         return { result: { sent: send.length, skipped: skipped.length }, summary: `Texted ${send.length} people`, show: { page: 'inbox' }, undo: () => undos.forEach((u) => u()) }
       },
@@ -298,7 +299,8 @@ export const moreConfirm = {
 
   'workflows.delete'({ workflow_id }) {
     const w = workflow(workflow_id)
-    if (w.status === 'Live') throw new Error(`${w.name} is live. Pause or archive it first.`)
+    if (w.status === 'Live')
+      throw new Error(`${w.name} is live, so it can't be deleted until it is paused or archived. Ask the owner which they want; do not pause or archive it yourself.`)
     return {
       title: `Delete ${w.name}?`,
       lines: [`It is ${w.status}. It is removed for good and cannot run again.`],

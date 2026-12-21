@@ -436,6 +436,7 @@ async function runBody(name, def, body, parsed, asked) {
           confirmation_id: id,
           shown_to_owner: out.needsConfirm.title,
           action_button: out.needsConfirm.action || 'Confirm',
+          ...(out.needsConfirm.say && { say: out.needsConfirm.say }),
           note: out.needsConfirm.note || 'This program is live, so a card is on screen. Nothing has changed yet. Tell the coach to tap the button.',
         }
       }

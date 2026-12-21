@@ -60,9 +60,14 @@ const COACHING_TURN_LIMIT_MS = 20 * 60_000
 const isToolPart = (p) => p.type.startsWith('tool-') || p.type === 'dynamic-tool'
 
 /* Parts from the assistant messages after the latest user message. */
+/* Corrections the panel sends to the model only. The owner never sees them and they do not start a new turn. */
+const isHidden = (m) => m.role === 'user' && m.metadata?.hidden === true
+
 function turnParts(messages) {
   const out = []
-  for (let i = messages.length - 1; i >= 0 && messages[i].role !== 'user'; i--) out.unshift(...messages[i].parts)
+  for (let i = messages.length - 1; i >= 0 && (messages[i].role !== 'user' || isHidden(messages[i])); i--) {
+    if (!isHidden(messages[i])) out.unshift(...messages[i].parts)
+  }
   return out
 }
 
@@ -264,7 +269,7 @@ export default function ChatPanel() {
     status === 'ready' && !error && runningRef.current === 0 && !lastAssistantMessageIsCompleteWithToolCalls({ messages })
       ? stalledStep(messages[messages.length - 1])
       : null
-  const lastUser = [...messages].reverse().find((m) => m.role === 'user')
+  const lastUser = [...messages].reverse().find((m) => m.role === 'user' && !isHidden(m))
   askedRef.current = lastUser ? textOf(lastUser) : ''
   if (lastUser && turnIdRef.current !== lastUser.id) {
     turnIdRef.current = lastUser.id
@@ -327,9 +332,13 @@ export default function ChatPanel() {
       (p) => p.type?.startsWith('tool-') && fromWire(p.type.slice(5)) === 'milton.cant_do' && p.output?.logged === true,
     )
     if (logged) return
+    /* Passing on a reason a tool returned ("Pause or archive it first") is a real rule, not a missing tool. */
+    const toolSaidNo = thisTurn.some((p) => p.type?.startsWith('tool-') && (p.state === 'output-error' || p.output?.error))
+    if (toolSaidNo) return
     correctedRef.current = turnIdRef.current
     sendMessage({
-      text: 'You said you cannot do that without calling milton.cant_do. Read the tools line of every skill, load the one with a tool that fits and do the request. Only if none fits, call milton.cant_do.',
+      text: 'You said you cannot do that without calling milton.cant_do. Check your tools and the tools line of every skill; if one fits the request, load its skill and use it. Only if none fits, call milton.cant_do. Do not change anything the owner did not ask for.',
+      metadata: { hidden: true },
     })
   }, [status, error, timedOut, lastRole, messages, thisTurn, sendMessage])
 
@@ -494,9 +503,11 @@ export default function ChatPanel() {
         {/* The screen brief. Platform modules write into this element directly. */}
         <div className="cstack" id="chatBody" />
         <div className="cstack" aria-live="polite">
-          {messages.map((m) => (
-            <Message key={m.id} message={m} asked={askedRef.current} />
-          ))}
+          {messages
+            .filter((m) => !isHidden(m))
+            .map((m) => (
+              <Message key={m.id} message={m} asked={askedRef.current} />
+            ))}
           {status === 'submitted' && <div className="mthink">Milton is looking</div>}
           {stalled && (
             <div className="mcard plain merr" role="alert">
