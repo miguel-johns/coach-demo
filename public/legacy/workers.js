@@ -25,7 +25,7 @@
   /* kind: once | always. permission: ask (every write shows first) | tell_after (writes run, then a note).
      Money, publishing and group messages always show a card, whatever the permission. */
   DB.WORKERS=DB.WORKERS||{
-    hired:["desk","bill","coach","web"], seq:20,
+    hired:["web","content","ads","desk","bill","coach"], seq:20,
     jobs:[
       {id:"j1",w:"desk",t:"Answer every message within 10 minutes",kind:"always",n:26,g:29,u:"answered this week",x:"I keep watching the inbox and tell you if someone needs a coach.",permission:"ask",log:["Read 4 new messages this morning","Left Nina's injury question for a coach"],
         review:{say:"Here is what I would send. Change anything you like.",rows:[["Dana Whitfield","Is camp still on for Saturday?","Hi Dana, yes, camp is still on for Saturday. See you there."],["Marcus Hale","Do I need to bring anything to my massage?","Hi Marcus, nothing to bring. Just wear something comfortable."],["Leah Ortiz","Can I switch Monday to Tuesday?","Hi Leah, Tuesday at the same time is open. Want me to move you?"]],b:"Send",one:"reply",many:"replies",done:"sent",tier:"message"}},
@@ -36,9 +36,13 @@
         review:{say:"Marcus has $95.00 due at his massage on Tue, Nov 24. Nothing is charged until he pays.",rows:[["Marcus Hale","$95.00 payment link","Hi Marcus, here is your link to pay the $95.00 for Tuesday's massage."]],b:"Send",one:"payment link",many:"payment links",done:"sent",tier:"money"}},
       {id:"j6",w:"bill",t:"Warn people before their pack runs out",kind:"always",n:8,g:8,u:"reminded this month",x:"Their packs run out this week.",permission:"tell_after",log:[]},
       {id:"j7",w:"coach",t:"Write December programs for small group",kind:"once",n:1,g:4,u:"weeks approved",x:"I write week 3 next and send it to you.",permission:"ask",log:["Week 1 approved by you"],
-        review:{say:"Week 2 builds on week 1. Change anything you like.",rows:[["Day 1","Lower body strength","Goblet squat 3 x 10, split squat 3 x 8 each side, farmer carry 3 x 40 yards"],["Day 2","Upper body strength","Dumbbell bench press 3 x 10, one arm row 3 x 10 each side, plank 3 x 40 seconds"]],b:"Approve",one:"day",many:"days",done:"approved",tier:"program",step:1}},
+        review:{head:"Week 2 of the December small group program is ready for you.",say:"Week 2 builds on week 1. Change anything you like.",rows:[["Day 1","Lower body strength","Goblet squat 3 x 10, split squat 3 x 8 each side, farmer carry 3 x 40 yards"],["Day 2","Upper body strength","Dumbbell bench press 3 x 10, one arm row 3 x 10 each side, plank 3 x 40 seconds"]],b:"Approve",one:"day",many:"days",done:"approved",tier:"program",step:1}},
       {id:"j8",w:"coach",t:"Get coaches ready before every session",kind:"always",n:5,g:9,u:"done today",x:"Dana's notes go out at 6:00 PM.",permission:"tell_after",log:[]},
-      {id:"j9",w:"web",t:"Build a free trial page",kind:"once",n:0,g:0,u:"",x:"The draft is ready. Open the link and tell me what to change.",permission:"ask",log:["Started the design in v0 from your brief"],work:BY.web.starter.work}
+      {id:"j9",w:"web",t:"Build a free trial page",kind:"once",n:0,g:0,u:"",x:"The draft is ready. Open the link and tell me what to change.",permission:"ask",log:["Started the design in v0 from your brief"],work:BY.web.starter.work},
+      {id:"j10",w:"content",t:"Write a post about our Saturday camp",kind:"once",n:0,g:0,u:"",x:"Here is the draft. Nothing posts until you OK it.",permission:"ask",log:[],work:BY.content.starter.work},
+      {id:"j11",w:"content",t:"Turn every member win into a post",kind:"always",n:3,g:4,u:"posted this month",x:"I draft one each Friday.",permission:"ask",log:[]},
+      {id:"j12",w:"ads",t:"Get 20 sign ups for the January challenge",kind:"once",n:18,g:20,u:"sign ups",x:"I check the ads again tomorrow morning.",permission:"ask",log:["18 sign ups at $11.22 each"],
+        review:{head:"Your free trial video is winning.",say:"Raise it $10.00 a day and pause the gym tour ad? Nothing changes until you OK it.",rows:[["Free trial video","Raise to $25.00 a day","18 sign ups this week at $11.22 each."],["Gym tour video","Pause","$9.00 a day and no sign ups this week."]],b:"Do it",one:"ad change",many:"ad changes",done:"made",tier:"money"}}
     ],
     done:[]
   };
@@ -90,6 +94,89 @@
     }
   };
 
-  /* The Home tile only starts a chat. */
-  M.acts.wask=function(){try{window.dispatchEvent(new CustomEvent("milton:ask",{detail:"What are my AI Workers doing?"}))}catch(e){}};
+  function ask(q){try{window.dispatchEvent(new CustomEvent("milton:ask",{detail:q}))}catch(e){}}
+  M.acts.wask=function(){ask("What are my AI Workers doing?")};
+
+  /* What a worker is waiting on, in a few words: "3 replies ready", "Week 2 is ready". */
+  function ready(j){var r=j.review; return r.tier==="program"?"Week "+(j.n+1)+" is ready":M.plural(r.rows.length,r.one,r.many)+" ready"}
+  function waiting(id){return ops.jobsOf(id).filter(function(j){return j.review})[0]}
+  function team(){return CATALOG.filter(function(w){return ops.hired(w.id)&&visible(w)})}
+  ops.team=team; ops.waiting=waiting; ops.ready=ready;
+  ops.status=function(id){var p=waiting(id); if(p) return ready(p); var n=ops.jobsOf(id).length; return n?"Working on "+M.plural(n,"job"):"No jobs yet"};
+  /* The workers waiting on you, in the order the screen and the brief show them. */
+  ops.needs=function(){return team().filter(function(w){return waiting(w.id)})};
+  ops.face=function(id,cls){var w=BY[id]; return '<img class="awf'+(cls?" "+cls:"")+'" src="/workers/'+id+'-face.webp" alt="'+(w?M.esc(w.t):"")+'" width="54" height="54">'};
+  /* The list of workers waiting on you, used in the Home brief. */
+  ops.needList=function(){
+    return '<div class="wl">'+ops.needs().map(function(w){return '<button data-act="wopen" data-id="'+w.id+'">'+ops.face(w.id)+'<span><b>'+M.esc(w.t)+'</b><small>'+M.esc(ops.status(w.id))+'</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>'}).join("")+'</div>';
+  };
+
+  var SUGG={desk:["Who still needs a reply?","Fill the open spots on Saturday"],bill:["Who still owes?","Send every overdue reminder"],coach:["Tell me when a client falls off their program","Is Devon following his program?","Build a 6 week program"],
+    web:["Change the hero photo","Make the sign up form shorter"],content:["Write a post about a member win","Draft the January newsletter"],ads:["How are my ads doing?","Spend less on weekends"]};
+  var CHECK='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
+  var OUT='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+  var done={};
+
+  function pick(r){var L=team(); var id=r.id&&BY[r.id]&&ops.hired(r.id)&&visible(BY[r.id])?r.id:((ops.needs()[0]||L[0]||{}).id); return id}
+  function bar(j){return j.g>0?'<div class="wbar"><i style="width:'+Math.min(100,Math.round(j.n/j.g*100))+'%"></i></div><div class="wpr">'+j.n+' of '+j.g+' '+M.esc(j.u)+'</div>':''}
+  function okWord(j){var r=j.review; if(r.tier==="program") return "Approve week "+(j.n+1); if(r.b==="Do it") return "Do it"; return r.b+" "+M.plural(r.rows.length,r.one,r.many)}
+
+  function thread(w){
+    var j=waiting(w.id), h='';
+    if(done[w.id]) h+='<div class="wok"><i>'+CHECK+'</i><span>'+M.esc(done[w.id])+'</span></div>';
+    if(j){
+      var r=j.review;
+      h+='<h3 class="wq">'+M.esc(r.head||(ready(j)+"."))+'</h3><p class="wd">'+M.esc(j.x)+'</p><p class="wd">'+M.esc(r.say)+'</p>'+
+        '<div class="wcd">'+r.rows.map(function(x){return '<div class="wrw"><b>'+M.esc(x[0])+'</b><small>'+M.esc(x[1])+'</small><p>'+M.esc(x[2])+'</p></div>'}).join("")+
+        '<div class="wac"><button class="btn pri" data-act="wok" data-id="'+j.id+'">'+M.esc(okWord(j))+'</button><button class="btn" data-act="ask" data-id="'+M.esc("Ask the "+w.t+" to change the "+(r.rows.length===1?r.one:r.many))+'">Change something</button></div></div>';
+      return h;
+    }
+    var wk=ops.jobsOf(w.id).filter(function(x){return x.work})[0];
+    if(wk){
+      var o=wk.work;
+      h+='<h3 class="wq">'+M.esc(wk.x)+'</h3><div class="wcd">'+(o.image?'<img class="wim" src="'+M.esc(o.image)+'" alt="">':'')+'<div class="wrw"><b>'+M.esc(o.title)+'</b><small>'+M.esc(o.sub)+'</small>'+(o.lines||[]).map(function(l){return '<p>'+M.esc(l)+'</p>'}).join("")+'</div>'+
+        (o.kind==="link"?'<div class="wac"><a class="btn pri" href="'+M.esc(o.url)+'" target="_blank" rel="noopener">Open '+M.esc(o.title)+OUT+'</a></div>':'')+'</div>';
+      return h;
+    }
+    var all=ops.jobsOf(w.id);
+    return h+'<h3 class="wq">'+(all.length?'Nothing needs your OK right now.':'Give me my first job.')+'</h3><p class="wd">'+(all.length?'I keep going on '+M.plural(all.length,"job")+'. Tell me what else to do.':M.esc(w.s))+'</p>';
+  }
+
+  function rail(w){
+    var J=ops.jobsOf(w.id), need=J.filter(function(j){return j.review}), on=J.filter(function(j){return !j.review&&j.kind==="always"}), rest=J.filter(function(j){return !j.review&&j.kind!=="always"});
+    function card(j,nd){return '<div class="wa"><div class="wt"><small><span>'+(j.kind==="always"?"Always on":"One time")+'</span><span>'+(j.permission==="ask"?"Asks first":"Tells you after")+'</span></small><h4>'+M.esc(j.t)+'</h4>'+bar(j)+'</div>'+(nd?'<div class="wnd"><span>'+M.esc(ready(j))+'</span><button class="btn pri" data-act="wrev">Review</button></div>':'')+'</div>'}
+    function sec(t,L,nd){return L.length?'<h3 class="wrh">'+t+'<span>'+L.length+'</span></h3>'+L.map(function(j){return card(j,nd)}).join(""):''}
+    var h=sec("Needs your OK",need,true)+sec("Working on",rest,false)+sec("Always on",on,false);
+    return h||'<p class="wd">No jobs yet.</p>';
+  }
+
+  M.acts.wopen=function(id){M.go({page:"workers",id:id})};
+  M.acts.wrev=function(){var e=document.querySelector(".wthread .wcd"); if(e) e.scrollIntoView({behavior:"smooth",block:"center"})};
+  M.acts.wok=function(jid){
+    try{var j=job(jid), wk=j.review&&j.review.tier==="program"?j.n+1:0, res=ops.approve(jid); done[j.w]=wk?"You approved week "+wk+".":(res.done==="approved"?"You approved ":"Done. You "+res.done+" ")+M.plural(res.count,res.word.replace(/s$/,""),res.word)+"."+(res.done==="approved"?"":" This is a prototype, so nothing left the app."); M.render()}
+    catch(e){M.toast(String(e.message||e))}
+  };
+
+  M.pages.workers={
+    title:"AI Workers",
+    render:function(r){
+      var L=team(); if(!L.length) return '<div class="stack"><section class="card"><div class="empty"><span><b>No AI Workers yet</b><br>An Admin at '+M.esc(DB.GYM.name)+' hires them.</span></div></section></div>';
+      var id=pick(r), w=BY[id], sg=SUGG[id]||[];
+      return '<div class="awk">'+
+        '<nav class="wros" aria-label="AI Workers">'+L.map(function(x){var p=waiting(x.id); return '<button data-act="wopen" data-id="'+x.id+'"'+(x.id===id?' class="on" aria-current="page"':'')+'>'+ops.face(x.id)+'<span><b>'+M.esc(x.t)+'</b><small'+(p?' class="need"':'')+'>'+M.esc(ops.status(x.id))+'</small></span></button>'}).join("")+
+          (role()==="Admin"?'<button class="whire" data-act="ask" data-id="Who can I hire as an AI Worker?"><i aria-hidden="true">+</i><span>Hire a worker</span></button>':'')+'</nav>'+
+        '<div class="wmain"><header class="whero"><div class="wht"><h2>'+M.esc(w.t)+'</h2><p>'+M.esc(w.s)+'</p><div class="wpills">'+w.reads.map(function(x){return '<span>'+M.esc(x.charAt(0).toUpperCase()+x.slice(1))+'</span>'}).join("")+'</div></div><img src="/workers/'+id+'.webp" alt=""></header>'+
+        '<div class="wbody"><section class="wcv"><div class="wthread" aria-live="polite">'+thread(w)+'</div><div class="wft"><div class="wchips">'+sg.map(function(s){return '<button data-act="ask" data-id="'+M.esc("Ask the "+w.t+": "+s)+'">'+M.esc(s)+'</button>'}).join("")+'</div>'+
+          '<form class="wsay" id="wForm" data-w="'+id+'"><input id="wInput" type="text" autocomplete="off" placeholder="Tell your '+M.esc(w.t)+' what to do" aria-label="Tell your '+M.esc(w.t)+' what to do"><button class="btn pri" type="submit" aria-label="Send"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form></div></section>'+
+        '<aside class="wrail" aria-label="Jobs">'+rail(w)+'</aside></div></div></div>';
+    },
+    after:function(){
+      var f=document.getElementById("wForm"); if(!f) return;
+      f.addEventListener("submit",function(e){e.preventDefault(); var i=document.getElementById("wInput"), t=i.value.trim(); if(!t) return; ask("Ask the "+BY[f.dataset.w].t+" to: "+t); i.value=""});
+    },
+    brief:function(){
+      var n=ops.needs().length;
+      return {hd:n?M.plural(n,"worker")+" "+(n===1?"needs":"need")+" your OK.":"Your workers are on it. Nothing needs your OK.",items:[],hint:"Ask Milton about your workers",sugg:["What are my AI Workers doing?"]};
+    }
+  };
 })();
