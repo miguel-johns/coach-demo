@@ -3,6 +3,7 @@ import ChatPanel from './components/ChatPanel.jsx'
 import MainBar from './components/MainBar.jsx'
 import Overlays from './components/Overlays.jsx'
 import { loadPlatformModules } from './lib/loadPlatformModules.js'
+import { getMode, setMode } from './milton/chatMode.js'
 
 /*
  * The shell is rendered once by React and never re-rendered. The platform
@@ -37,9 +38,17 @@ export default function App() {
         M.acts.ask = (q) => {
           const pg = M.pages[M.route.page]
           if (pg?.ask?.(q)) return
-          document.getElementById('chat')?.classList.add('up')
+          setMode('open')
           window.dispatchEvent(new CustomEvent('milton:ask', { detail: q }))
         }
+        M.acts.chatup = () => setMode(getMode() === 'open' ? 'closed' : 'open')
+        /* The pop-up reads worker state from the platform, so it refreshes whenever a screen renders. */
+        const renderChat = M.renderChat
+        M.renderChat = (...args) => {
+          renderChat(...args)
+          window.dispatchEvent(new Event('milton:screen'))
+        }
+        window.dispatchEvent(new Event('milton:screen'))
       })
       .catch(setError)
   }, [])

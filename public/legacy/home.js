@@ -2,6 +2,7 @@
 (function(){
   var I = function(d){return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>'};
   var CARDS = [
+    {id:"workers", nm:"AI Workers", ds:"Give them a job and watch it get done", ic:I('<circle cx="12" cy="8" r="3.500"/><path d="M5 20c.800-3.600 3.400-5.500 7-5.500s6.200 1.900 7 5.500"/><path d="M18.500 3.500v3M17 5h3"/>')},
     {id:"clients", nm:"Clients", ds:"Everyone assigned to a coach", ic:I('<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3 2.9-4.6 6-4.6s5.4 1.6 6 4.6"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.5c2.400 .2 3.900 1.500 4.500 3.700"/>'), src:"the Client Profile design and spec"},
     {id:"inbox", nm:"Inbox", ds:"Every message and call, one conversation per person", ic:I('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.500 7.500 12 13l8.500-5.500"/>'), src:"the Inbox design and spec"},
     {id:"studio", nm:"Studio", ds:"Reports, stories and guides for your clients", ic:I('<path d="M11 4l1.800 4.700L17.500 10.500l-4.700 1.800L11 17l-1.800-4.700L4.500 10.500l4.700-1.800z"/><path d="M18.500 15v4M16.500 17h4M18 3.500v3M16.500 5h3"/>'), src:"Milton Studio in the Home flow"},
@@ -16,12 +17,12 @@
   ];
   M.cards = CARDS;
   /* the order of the cards. One default for everyone, and each person can arrange their own. */
-  var DEF=["schedule","inbox","crm","clients","studio","workouts","services","payments","team","library","customize"], order=DEF.slice(), arr=false, drag=null;
+  var DEF=["workers","schedule","inbox","crm","clients","studio","workouts","services","payments","team","library","customize"], order=DEF.slice(), arr=false, drag=null;
   try{var sv=JSON.parse(localStorage.getItem("milton.home.order")||"null"); if(sv&&sv.length===DEF.length&&DEF.every(function(k){return sv.indexOf(k)>=0})) order=sv}catch(e){}
   function keep(){try{localStorage.setItem("milton.home.order",JSON.stringify(order))}catch(e){}}
   function sorted(){return order.map(function(id){return CARDS.filter(function(k){return k.id===id})[0]}).filter(Boolean)}
   /* which cards a person sees. Admins see all of them. Everyone else starts from their role and an Admin can change it. */
-  var ROLE={Manager:["schedule","inbox","crm","clients","studio","workouts","services","payments","library"],Coach:["schedule","inbox","clients","studio","workouts","library"]};
+  var ROLE={Manager:["workers","schedule","inbox","crm","clients","studio","workouts","services","payments","library"],Coach:["workers","schedule","inbox","clients","studio","workouts","library"]};
   function cardsOf(t){return t.role==="Admin"?DEF.slice():(t.cards||ROLE[t.role]||DEF).slice()}
   function shows(t,id){return cardsOf(t).indexOf(id)>=0}
   M.home={DEF:DEF,ROLE:ROLE,cards:CARDS,sorted:sorted,cardsOf:cardsOf,shows:shows,isDef:function(){return isDef()},arrange:function(on){arr=on}};
@@ -46,17 +47,24 @@
     return {today:today,reply:reply,milton:milton,leads:leads,clients:ps.filter(function(p){return p.coach}).length};
   }
   M.counts = counts;
+  /* The AI Workers tile shows the team's faces, up to four, then how many more. */
+  function crew(){var T=M.workerOps.team(), n=T.length>5?4:T.length; return '<span class="crew" aria-hidden="true">'+T.slice(0,n).map(function(w){return M.workerOps.face(w.id)}).join("")+(T.length>n?'<span class="more">+'+(T.length-n)+'</span>':'')+'</span>'}
   M.pages.home = {
     title:"Home",
     render:function(){
       var c=counts(), badge={clients:c.clients+" clients",inbox:c.reply?c.reply+" need a reply":"",schedule:c.today+" today",crm:c.leads+" leads",studio:M.studio&&M.studio.ready()?M.studio.ready()+" ready":""};
-      var L=sorted().filter(function(k){return shows(M.you(),k.id)});
+      var W=M.workerOps, need=W?W.needs().length:0;
+      if(need) badge.workers=need+" need your OK";
+      var L=sorted().filter(function(k){return shows(M.you(),k.id)&&(k.id!=="workers"||(W&&W.team().length))});
       return (L.length?"":'<div class="card"><div class="empty"><span><b>No cards yet</b><br>An Admin at '+DB.GYM.name+' chooses which cards you see.</span></div></div>')+'<div class="cards">'+L.map(function(k){
-        return '<button class="hcard hc-'+({clients:"people",crm:"people",team:"people",workouts:"train",library:"train",payments:"money",services:"money",customize:"milton"}[k.id]||"day")+'" data-act="go" data-id="'+k.id+'"><span class="tile">'+k.ic+'</span><span class="nm">'+k.nm+(badge[k.id]?'<span class="chip mist">'+badge[k.id]+'</span>':'')+'</span><span class="ds">'+k.ds+'</span></button>';
+        return '<button class="hcard hc-'+({clients:"people",crm:"people",team:"people",workouts:"train",library:"train",payments:"money",services:"money",customize:"milton",workers:"milton"}[k.id]||"day")+'" data-act="go" data-id="'+k.id+'">'+(k.id==="workers"?crew():'<span class="tile">'+k.ic+'</span>')+'<span class="nm">'+k.nm+(badge[k.id]?'<span class="chip mist">'+badge[k.id]+'</span>':'')+'</span><span class="ds">'+k.ds+'</span></button>';
       }).join("")+'</div>';
     },
     brief:function(){
-      var c=counts();
+      var c=counts(), W=M.workerOps, need=W?W.needs().length:0;
+      if(need) return {hd:M.plural(c.today,"session")+" today. Money and leads are on track.",
+        items:['<span class="wsub">'+need+' of your workers '+(need===1?"needs":"need")+' your OK.</span>'+W.needList()],
+        hint:"Ask Milton about your gym", sugg:["Who still owes?","Book 15 free intros in December"]};
       return {hd:M.plural(c.today,"session")+" today. "+M.plural(c.reply,"person","people")+" "+(c.reply===1?"is":"are")+" waiting on a reply.",
         items:[
           '<b>Needs a reply.</b> '+M.conv.needList().map(function(p){return '<button class="link" data-act="inboxp" data-id="'+p.id+'">'+M.esc(p.name)+'</button>'}).join(", ")+'.',

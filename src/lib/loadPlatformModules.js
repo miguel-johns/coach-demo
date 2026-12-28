@@ -6,7 +6,7 @@ const MODULES = [
   'data', 'catalog', 'core', 'home', 'crm', 'record', 'household', 'sched', 'pos', 'inbox',
   'payments', 'services', 'settings', 'docs', 'team', 'clientdata', 'clients',
   'exlib', 'workouts', 'library', 'customize', 'live', 'builders', 'studio_kit', 'studio',
-  'rules', 'plan', 'homecfg', 'app',
+  'rules', 'plan', 'workers', 'homecfg', 'app',
 ]
 
 let started = null
