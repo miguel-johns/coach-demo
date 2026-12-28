@@ -21,6 +21,17 @@
     {id:"setter",t:"Appointment Setter",s:"I follow up with every lead until they book.",reads:["CRM","inbox"],connects:"Built later",asks:"Built later",skills:[],later:true}
   ];
   var BY={}; CATALOG.forEach(function(w){BY[w.id]=w});
+  /* What the hiring screen says about each worker: the jobs it does and the parts of the app it works in. */
+  var PITCH={
+    desk:{job:["Answer every message within minutes","Remind people the night before a session","Rebook anyone who misses a spot"],in:["Inbox","Schedule"]},
+    bill:{job:["Collect everything owed each month","Send payment links you OK first","Warn people before their pack runs out"],in:["Payments","Services & Packages","Inbox"]},
+    coach:{job:["Write programs for your groups","Get coaches ready before every session","Tell you when a client falls off their program"],in:["Workout Builder","Clients","Library"]},
+    sales:{job:["Close training packages and renewals","Win back members before they quit","Sell gear, drinks and challenges in your app"],in:["Member app","Services & Packages","Clients","Inbox"]},
+    web:{job:["Build and update your pages","Get you found on Google","Turn visitors into leads"],in:["Website","Google","CRM"]},
+    content:{job:["Turn member wins into posts and stories","Write your newsletter","Keep a plan so you never run out"],in:["Instagram","Studio","Inbox"]},
+    ads:{job:["Make and test new ads","Move money to the ads that work","Tell you what each sign up costs"],in:["Meta Ads","CRM"]},
+    setter:{job:["Answer new leads in minutes","Keep following up until they book","Bring quiet leads back to life"],in:["CRM","Inbox","Schedule"]}
+  };
 
   /* kind: once | always. permission: ask (every write shows first) | tell_after (writes run, then a note).
      Money, publishing and group messages always show a card, whatever the permission. */
@@ -151,6 +162,28 @@
   }
 
   M.acts.wopen=function(id){M.go({page:"workers",id:id})};
+  M.acts.whire=function(id){M.go({page:"workers",hire:true,hid:id||""})};
+  M.acts.whired=function(id){
+    try{var msg=ops.hire(id); done[id]="You hired the "+BY[id].t+". Here is where I start."; M.go({page:"workers",id:id}); M.toast(msg)}
+    catch(e){M.toast(String(e.message||e))}
+  };
+  function forHire(){return CATALOG.filter(function(w){return visible(w)&&!ops.hired(w.id)})}
+  function hireView(hid){
+    var L=forHire(), w=hid&&BY[hid]&&visible(BY[hid])&&!ops.hired(hid)?BY[hid]:null;
+    if(w){
+      var p=PITCH[w.id]||{job:[],in:[]};
+      return '<section class="whv"><button class="hbk" data-act="whire">&#8249; See all workers</button>'+
+        '<div class="hp"><span class="hpt"><img src="/workers/'+w.id+'.webp" alt=""></span><div>'+
+        '<h2>'+M.esc(w.t)+'</h2><p class="hd">'+M.esc(w.s)+'</p>'+
+        '<ul>'+p.job.map(function(j){return '<li>'+CHECK+'<span>'+M.esc(j)+'</span></li>'}).join("")+'</ul>'+
+        '<p class="hwi">Works in '+p.in.map(M.esc).join(", ")+'</p>'+
+        (w.later?'<button class="btn pri hgo" disabled>Coming later</button><p class="hwi hnote">The '+M.esc(w.t)+' is still being built. You can hire him soon.</p>'
+          :'<button class="btn pri hgo" data-act="whired" data-id="'+w.id+'">Hire him</button><p class="hwi hnote">Nothing is charged. He asks before he sends, spends or posts anything.</p>')+
+        '</div></div></section>';
+    }
+    if(!L.length) return '<section class="whv"><h2 class="hh">You hired the whole team.</h2><p class="wd">Every AI Worker is already working for you.</p></section>';
+    return '<section class="whv"><h2 class="hh">Hire a worker</h2><div class="hg">'+L.map(function(q){return '<button class="hc" data-act="whire" data-id="'+q.id+'"><span class="hpt"><img src="/workers/'+q.id+'.webp" alt=""></span><b>'+M.esc(q.t)+(q.later?' <em>Coming later</em>':'')+'</b><small>'+M.esc(q.s)+'</small></button>'}).join("")+'</div></section>';
+  }
   M.acts.wrev=function(){var e=document.querySelector(".wthread .wcd"); if(e) e.scrollIntoView({behavior:"smooth",block:"center"})};
   M.acts.wok=function(jid){
     try{var j=job(jid), wk=j.review&&j.review.tier==="program"?j.n+1:0, res=ops.approve(jid); done[j.w]=wk?"You approved week "+wk+".":(res.done==="approved"?"You approved ":"Done. You "+res.done+" ")+M.plural(res.count,res.word.replace(/s$/,""),res.word)+"."+(res.done==="approved"?"":" This is a prototype, so nothing left the app."); M.render()}
@@ -160,11 +193,13 @@
   M.pages.workers={
     title:"AI Workers",
     render:function(r){
-      var L=team(); if(!L.length) return '<div class="stack"><section class="card"><div class="empty"><span><b>No AI Workers yet</b><br>An Admin at '+M.esc(DB.GYM.name)+' hires them.</span></div></section></div>';
-      var id=pick(r), w=BY[id], sg=SUGG[id]||[];
-      return '<div class="awk">'+
-        '<nav class="wros" aria-label="AI Workers">'+L.map(function(x){var p=waiting(x.id); return '<button data-act="wopen" data-id="'+x.id+'"'+(x.id===id?' class="on" aria-current="page"':'')+'>'+ops.face(x.id)+'<span><b>'+M.esc(x.t)+'</b><small'+(p?' class="need"':'')+'>'+M.esc(ops.status(x.id))+'</small></span></button>'}).join("")+
-          (role()==="Admin"?'<button class="whire" data-act="ask" data-id="Who can I hire as an AI Worker?"><i aria-hidden="true">+</i><span>Hire a worker</span></button>':'')+'</nav>'+
+      var L=team(), admin=role()==="Admin", hiring=admin&&(r.hire||!L.length);
+      if(!L.length&&!admin) return '<div class="stack"><section class="card"><div class="empty"><span><b>No AI Workers yet</b><br>An Admin at '+M.esc(DB.GYM.name)+' hires them.</span></div></section></div>';
+      var id=hiring?"":pick(r), w=BY[id], sg=SUGG[id]||[];
+      var nav='<nav class="wros" aria-label="AI Workers">'+L.map(function(x){var p=waiting(x.id); return '<button data-act="wopen" data-id="'+x.id+'"'+(x.id===id?' class="on" aria-current="page"':'')+'>'+ops.face(x.id)+'<span><b>'+M.esc(x.t)+'</b><small'+(p?' class="need"':'')+'>'+M.esc(ops.status(x.id))+'</small></span></button>'}).join("")+
+        (admin&&forHire().length?'<button class="whire'+(hiring?' on':'')+'" data-act="whire"'+(hiring?' aria-current="page"':'')+' aria-label="Hire a worker"><i aria-hidden="true">+</i><span>Hire a worker</span></button>':'')+'</nav>';
+      if(hiring) return '<div class="awk">'+nav+'<div class="wmain">'+hireView(r.hid)+'</div></div>';
+      return '<div class="awk">'+nav+
         '<div class="wmain"><header class="whero"><div class="wht"><h2>'+M.esc(w.t)+'</h2><p>'+M.esc(w.s)+'</p><div class="wpills">'+w.reads.map(function(x){return '<span>'+M.esc(x.charAt(0).toUpperCase()+x.slice(1))+'</span>'}).join("")+'</div></div><img src="/workers/'+id+'.webp" alt=""></header>'+
         '<div class="wbody"><section class="wcv"><div class="wthread" aria-live="polite">'+thread(w)+'</div><div class="wft"><div class="wchips">'+sg.map(function(s){return '<button data-act="ask" data-id="'+M.esc("Ask the "+w.t+": "+s)+'">'+M.esc(s)+'</button>'}).join("")+'</div>'+
           '<form class="wsay" id="wForm" data-w="'+id+'"><input id="wInput" type="text" autocomplete="off" placeholder="Tell your '+M.esc(w.t)+' what to do" aria-label="Tell your '+M.esc(w.t)+' what to do"><button class="btn pri" type="submit" aria-label="Send"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form></div></section>'+
