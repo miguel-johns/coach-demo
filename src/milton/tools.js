@@ -5,6 +5,7 @@ import { write, confirm, readExtra } from './actions.js'
 import { record, addPending, getPending, resolvePending } from './activity.js'
 import { coachRead, coachWrite, coachConfirm } from './coaching.js'
 import { moreRead, moreWrite, moreConfirm } from './actionsMore.js'
+import { workersRead, workersWrite, workersConfirm } from './workersActions.js'
 
 /* Tool bodies. Each one reads the shared gym store and returns short JSON with ids. */
 
@@ -370,9 +371,9 @@ const run = {
   },
 }
 
-Object.assign(run, readExtra, coachRead, moreRead)
-Object.assign(write, coachWrite, moreWrite)
-Object.assign(confirm, coachConfirm, moreConfirm)
+Object.assign(run, readExtra, coachRead, moreRead, workersRead)
+Object.assign(write, coachWrite, moreWrite, workersWrite)
+Object.assign(confirm, coachConfirm, moreConfirm, workersConfirm)
 
 /* Runs a confirmed plan, records it in Activity and redraws the screens. */
 export function applyPending(id, asked, values = {}) {

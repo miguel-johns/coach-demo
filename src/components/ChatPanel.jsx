@@ -9,6 +9,7 @@ import { getPending, getVersion, resolvePending, subscribe, waitingPending } fro
 import { createVoice, voiceSupported } from '../milton/voice.js'
 import { ActivityList, ConfirmCard, useActivityCount } from '../milton/AgentCards.jsx'
 import { chatCoversScreen, reveal } from '../milton/reveal.js'
+import WorkCard from '../milton/WorkCard.jsx'
 
 const transport = new DefaultChatTransport({
   api: '/api/chat',
@@ -184,10 +185,14 @@ function Message({ message, asked }) {
   if (message.role === 'user') return <div className="ubub">{textOf(message)}</div>
   const steps = message.parts.filter((p) => p.type.startsWith('tool-') && !p.output?.repeat)
   const confirms = steps.filter((p) => p.state === 'output-available' && p.output?.confirmation_id)
+  const cards = steps.filter((p) => p.state === 'output-available' && p.output?.card)
   const text = message.parts.filter((p) => p.type === 'text').map((p) => p.text).join('\n\n')
   return (
     <div className="mcard plain mreply">
       {steps.length > 0 && <ul className="msteps">{steps.map((p) => <ToolStep key={p.toolCallId} part={p} />)}</ul>}
+      {cards.map((p) => (
+        <WorkCard key={p.toolCallId} card={p.output.card} />
+      ))}
       {confirms.map((p) => (
         <ConfirmCard key={p.toolCallId} id={p.output.confirmation_id} asked={asked} />
       ))}

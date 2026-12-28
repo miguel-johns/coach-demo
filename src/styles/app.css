@@ -98,6 +98,24 @@ h1{font-family:var(--display);font-weight:700;font-size:26px;line-height:1.15;ma
 .msteps li.done::before{background:var(--glow)}
 .msteps li.fail::before{border-color:var(--err);background:var(--err-soft)}
 .msteps:only-child{margin-bottom:0 !important}
+.mwork{display:flex;flex-direction:column;gap:10px;margin:4px 0 10px;padding:12px;border:1px solid var(--line);background:var(--soft);border-radius:var(--r);color:var(--navy);text-decoration:none;overflow:hidden}
+.mwork-link:hover{border-color:var(--ocean)}
+.mwork-head{display:flex;align-items:center;gap:10px;min-width:0}
+.mwork-face{width:36px;height:36px;border-radius:50%;object-fit:cover;flex:none;background:var(--mist)}
+.mwork-ttl{display:flex;flex-direction:column;min-width:0}
+.mwork-title{font-weight:700;font-size:15px;line-height:1.3;color:var(--navy)}
+.mwork-sub{font-size:13px;color:var(--muted);line-height:1.4}
+.mwork-img{display:block;width:calc(100% + 24px);margin:-12px -12px 0;aspect-ratio:16/9;object-fit:cover}
+.mwork-lines,.mwork-jobs{margin:0 !important;padding:0;list-style:none;display:flex !important;flex-direction:column;gap:6px;font-size:13.5px;color:var(--ink2)}
+.mwork-jobs li{display:flex;flex-direction:column;gap:4px;padding-top:8px;border-top:1px solid var(--line)}
+.mwork-jobs li.mwork-row{flex-direction:row;align-items:center;gap:10px}
+.mwork-row .mwork-ttl{flex:1}
+.mwork-row .chip{flex:none}
+.mwork-goal{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:600;color:var(--navy)}
+.mwork-bar{display:block;height:6px;border-radius:999px;background:var(--sunken);overflow:hidden}
+.mwork-bar span{display:block;height:100%;background:var(--ocean);border-radius:inherit}
+.mwork-open{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;background:var(--ocean);color:var(--panel);font-weight:600;font-size:14px}
+.mwork-link:hover .mwork-open{background:var(--ocean-press)}
 .mlink{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--ocean);cursor:pointer}
 .mlink:hover{text-decoration:underline}
 .mview{margin-left:8px}

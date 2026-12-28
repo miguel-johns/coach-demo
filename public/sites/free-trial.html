@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free trial week | Northline Strength</title>
+<meta name="description" content="Try a week of coached training at Northline Strength, free.">
+<meta name="robots" content="noindex">
+<style>
+  :root{--ink:#14202B;--muted:#55626E;--page:#F4F6F5;--panel:#FFFFFF;--brand:#1F5E46;--line:#DCE3DF}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.5;font-size:16px}
+  .draft{background:var(--ink);color:var(--panel);text-align:center;font-size:13px;padding:8px 16px}
+  main{max-width:640px;margin:0 auto;padding:32px 20px 56px;display:flex;flex-direction:column;gap:32px}
+  .brand{font-weight:800;letter-spacing:.04em;text-transform:uppercase;font-size:13px;color:var(--brand)}
+  h1{font-size:40px;line-height:1.05;margin:8px 0 12px;text-wrap:balance}
+  .lead{color:var(--muted);margin:0;font-size:17px}
+  form{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:14px}
+  label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}
+  input{font:inherit;font-size:16px;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:10px}
+  button{font:inherit;font-weight:700;min-height:52px;border:0;border-radius:999px;background:var(--brand);color:var(--panel);cursor:pointer}
+  .msg{margin:0;font-weight:600;color:var(--brand)}
+  h2{font-size:20px;margin:0 0 12px}
+  ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:12px}
+  .win{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .win b{display:block}
+  .win span{color:var(--muted);font-size:15px}
+  .info{color:var(--muted);font-size:15px;display:flex;flex-direction:column;gap:4px}
+</style>
+</head>
+<body>
+<div class="draft" role="note">Draft from your Website Manager. Not live yet.</div>
+<main>
+  <header>
+    <div class="brand">Northline Strength</div>
+    <h1>Your first week is on us.</h1>
+    <p class="lead">Seven days of coached small group training. A coach learns your goals on day one and writes your plan from there.</p>
+  </header>
+
+  <form id="trial">
+    <label>Name<input name="name" autocomplete="name" required></label>
+    <label>Phone<input name="phone" type="tel" autocomplete="tel" required></label>
+    <button type="submit">Start my free week</button>
+    <p class="msg" id="msg" role="status" hidden>Thanks. This is a draft, so nothing was sent.</p>
+  </form>
+
+  <section aria-labelledby="wins">
+    <h2 id="wins">What members say</h2>
+    <ul>
+      <li class="win"><b>Dana W.</b><span>First pull up after 10 weeks.</span></li>
+      <li class="win"><b>Marcus H.</b><span>Back pain gone, deadlifting 225.</span></li>
+      <li class="win"><b>Leah O.</b><span>Came for the trial, stayed for the people.</span></li>
+    </ul>
+  </section>
+
+  <section class="info" aria-label="Hours and address">
+    <b>Mon to Fri 5:30 AM to 8:00 PM, Sat 8:00 AM to 12:00 PM</b>
+    <span>214 N Market St, Wichita, KS</span>
+    <span>(316) 555-0100</span>
+  </section>
+</main>
+<script>
+  document.getElementById('trial').addEventListener('submit',function(e){e.preventDefault();document.getElementById('msg').hidden=false});
+</script>
+</body>
+</html>

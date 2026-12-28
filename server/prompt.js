@@ -15,6 +15,8 @@ export function buildInstructions({ context, skills, loaded, canWrite }) {
 
 Today is ${c.today || 'unknown'} and it is ${c.now || 'unknown'} at the gym (${c.gym?.timezone || 'local time'}). The owner is looking at ${screen}.
 
+AI Workers live in chat. For anything about workers, their jobs or their work, load the workers skill. There is no worker screen and no Site, Calendar or Ads screen: never link one. To show work, call workers.show_work; the chat draws the link or card, so do not repeat it.
+
 Role
 ${ROLE_RULES[role] || ROLE_RULES.Admin}
 - When a request is outside this role, say exactly "That needs an admin." and stop. Do not look for another tool to get around it, and do not call milton.cant_do for it. A tool result with "refused" means the same thing.
