@@ -10,6 +10,7 @@ import { createVoice, voiceSupported } from '../milton/voice.js'
 import { ActivityList, ConfirmCard, useActivityCount } from '../milton/AgentCards.jsx'
 import { chatCoversScreen, reveal } from '../milton/reveal.js'
 import WorkCard from '../milton/WorkCard.jsx'
+import { getMode, setMode, subscribeMode } from '../milton/chatMode.js'
 
 const transport = new DefaultChatTransport({
   api: '/api/chat',
@@ -181,6 +182,128 @@ function VoiceBar({ state, meterRef, note, onEnd }) {
   )
 }
 
+function Icon({ d }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  )
+}
+const ICON_CLOSE = 'M6 6l12 12M18 6 6 18'
+const ICON_SHRINK = 'M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7'
+const ICON_EXPAND = 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'
+
+/* The workers waiting on the owner, read from the platform each time a screen renders. */
+function useWaitingWorkers() {
+  const [, bump] = useState(0)
+  useEffect(() => {
+    const f = () => bump((n) => n + 1)
+    window.addEventListener('milton:screen', f)
+    return () => window.removeEventListener('milton:screen', f)
+  }, [])
+  const ops = typeof window !== 'undefined' ? window.M?.workerOps : null
+  if (!ops) return []
+  return ops.needs().map((w) => ({ worker: w, job: ops.waiting(w.id) })).filter((x) => x.job?.review)
+}
+
+function AskForm({ onAsk, id, autoFocus }) {
+  const [text, setText] = useState('')
+  return (
+    <form
+      className="cform"
+      onSubmit={(e) => {
+        e.preventDefault()
+        const t = text.trim()
+        if (!t) return
+        setText('')
+        onAsk(t)
+      }}
+    >
+      <input
+        id={id}
+        type="text"
+        autoComplete="off"
+        placeholder="Ask Milton"
+        aria-label="Message Milton"
+        value={text}
+        autoFocus={autoFocus}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <button type="submit" aria-label="Send to Milton">
+        {'\u2191'}
+      </button>
+    </form>
+  )
+}
+
+function ChatPeek({ waiting, onAsk }) {
+  const [later, setLater] = useState([])
+  const left = waiting.filter((x) => !later.includes(x.job.id ?? x.job.t))
+  const top = left[0]
+  const r = top?.job.review
+  return (
+    <section className="mpeek" aria-label="Milton">
+      <div className="mpeek-hd">
+        {top ? (
+          <img className="mpeek-face" src={`/workers/${top.worker.id}-face.webp`} alt="" width="32" height="32" />
+        ) : (
+          <img className="mpeek-face" src="/assets/milton.png" alt="" width="32" height="32" />
+        )}
+        <b>{top ? top.worker.t : 'Milton'}</b>
+        {waiting.length > 1 && (
+          <button type="button" className="mlink" onClick={() => window.M?.go({ page: 'workers' })}>
+            See all {waiting.length}
+          </button>
+        )}
+        <button type="button" className="mpeek-ic" aria-label="Open the full chat" onClick={() => setMode('open')}>
+          <Icon d={ICON_EXPAND} />
+        </button>
+        <button type="button" className="mpeek-ic" aria-label="Close" onClick={() => setMode('closed')}>
+          <Icon d={ICON_CLOSE} />
+        </button>
+      </div>
+      {top ? (
+        <>
+          <p className="mpeek-q">
+            {r.head ? `${r.head} ` : ''}
+            {r.say}
+          </p>
+          <div className="mpeek-acts">
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => onAsk(`Approve what ${top.worker.t} has waiting on "${top.job.t}".`)}
+            >
+              {r.b || 'Do it'}
+            </button>
+            <button type="button" className="btn sm quiet" onClick={() => setLater((l) => [...l, top.job.id ?? top.job.t])}>
+              Later
+            </button>
+          </div>
+        </>
+      ) : (
+        <p className="mpeek-q">Nothing is waiting on you. What should we work on?</p>
+      )}
+      <AskForm id="peekInput" onAsk={onAsk} />
+    </section>
+  )
+}
+
+function ChatBubble({ count, peeking }) {
+  return (
+    <button
+      type="button"
+      className="mbubble"
+      aria-label={count ? `Milton, ${count} waiting on you` : 'Milton'}
+      aria-expanded={peeking}
+      onClick={() => setMode(peeking ? 'closed' : 'peek')}
+    >
+      <img src="/assets/milton.png" alt="" width="60" height="60" />
+      {count > 0 && <span className="mbubble-n" aria-hidden="true">{count}</span>}
+    </button>
+  )
+}
+
 function Message({ message, asked }) {
   if (message.role === 'user') return <div className="ubub">{textOf(message)}</div>
   const steps = message.parts.filter((p) => p.type.startsWith('tool-') && !p.output?.repeat)
@@ -204,6 +327,8 @@ function Message({ message, asked }) {
 export default function ChatPanel() {
   const [input, setInput] = useState('')
   const [showActivity, setShowActivity] = useState(false)
+  const mode = useSyncExternalStore(subscribeMode, getMode, getMode)
+  const waiting = useWaitingWorkers()
   const activityCount = useActivityCount()
   const scrollRef = useRef(null)
   const askedRef = useRef('')
@@ -453,7 +578,7 @@ export default function ChatPanel() {
   function onHeard(text) {
     if (answerConfirm(text)) return
     revealedRef.current = false
-    document.getElementById('chat')?.classList.add('up')
+    setMode('open')
     sendMessage({ text })
   }
   const onHeardRef = useRef(onHeard)
@@ -517,16 +642,25 @@ export default function ChatPanel() {
     if (!text || busy) return
     setInput('')
     revealedRef.current = false
-    document.getElementById('chat')?.classList.add('up')
+    sendMessage({ text })
+  }
+
+  function askFromPeek(text) {
+    revealedRef.current = false
+    setMode('open')
     sendMessage({ text })
   }
 
   return (
-    <aside className="chat" id="chat" aria-label="Milton chat">
+    <>
+    <aside className={`chat${mode === 'open' ? ' up' : ''}`} id="chat" aria-label="Milton chat" hidden={mode !== 'open'}>
       <div className="chead">
         <span className="nm">
           <img className="mav" src="/assets/milton.png" alt="" />
-          Milton
+          <span className="nm-t">
+            Milton
+            <small>General Manager</small>
+          </span>
         </span>
         <button
           className="btn sm quiet chead-act"
@@ -536,8 +670,11 @@ export default function ChatPanel() {
         >
           Activity{activityCount ? ` ${activityCount}` : ''}
         </button>
-        <button className="btn sm quiet" data-act="chatup" id="chatTog" type="button">
-          Open
+        <button className="chead-ic" type="button" aria-label="Shrink to pop-up" onClick={() => setMode('peek')}>
+          <Icon d={ICON_SHRINK} />
+        </button>
+        <button className="chead-ic" type="button" aria-label="Close Milton" onClick={() => setMode('closed')}>
+          <Icon d={ICON_CLOSE} />
         </button>
       </div>
       {showActivity && <ActivityList onClose={() => setShowActivity(false)} />}
@@ -607,5 +744,8 @@ export default function ChatPanel() {
         </button>
       </form>
     </aside>
+    {mode === 'peek' && <ChatPeek waiting={waiting} onAsk={askFromPeek} />}
+    {mode !== 'open' && <ChatBubble count={waiting.length} peeking={mode === 'peek'} />}
+    </>
   )
 }

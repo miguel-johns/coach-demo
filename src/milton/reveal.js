@@ -1,4 +1,5 @@
 import { shell } from './store.js'
+import { getMode, setMode } from './chatMode.js'
 
 /*
  * Opens the screen a Milton change landed on and briefly highlights the record.
@@ -9,14 +10,11 @@ import { shell } from './store.js'
 const COVER_QUERY = '(max-width:1100px)'
 
 export function chatCoversScreen() {
-  const chat = document.getElementById('chat')
-  return window.matchMedia(COVER_QUERY).matches && !!chat?.classList.contains('up')
+  return window.matchMedia(COVER_QUERY).matches && getMode() === 'open'
 }
 
 export function closeChat() {
-  document.getElementById('chat')?.classList.remove('up')
-  const tog = document.getElementById('chatTog')
-  if (tog) tog.textContent = 'Open'
+  setMode('closed')
 }
 
 function navigate(M, show) {
